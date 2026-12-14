@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS "task_unknown_finished_idx" ON "task" USING btree ("finished_at") WHERE status = 'done' AND reachable = 'unknown';

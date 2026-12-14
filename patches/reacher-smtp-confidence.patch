@@ -1,0 +1,682 @@
+diff --git a/core/src/smtp/connect/tests.rs b/core/src/smtp/connect/tests.rs
+new file mode 100644
+index 0000000..bd0646d
+--- /dev/null
++++ b/core/src/smtp/connect/tests.rs
+@@ -0,0 +1,255 @@
++use super::*;
++use crate::misc::MiscDetails;
++use crate::smtp::verif_method::{EverythingElseVerifMethod, VerifMethod, VerifMethodSmtpConfig};
++use crate::{calculate_reachable, CheckEmailInputBuilder, Reachable};
++use hickory_proto::rr::Name;
++use std::time::Duration;
++use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
++use tokio::net::TcpListener;
++
++enum Reply {
++	Text(&'static str),
++	Disconnect,
++	Stall,
++}
++
++// Exercise real SMTP parsing/transactions against a local scripted server.
++// No DNS lookup, external mail server or actual message delivery is used.
++async fn verify(
++	domain: &str,
++	sessions: Vec<Vec<Reply>>,
++	timeout: Duration,
++) -> (Result<SmtpDetails, SmtpError>, SmtpDebug, Vec<String>) {
++	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
++	let port = listener.local_addr().unwrap().port();
++	let retries = sessions.len();
++	let server = tokio::spawn(async move {
++		let mut commands = Vec::new();
++		for session in sessions {
++			let (stream, _) = listener.accept().await.unwrap();
++			let mut stream = BufReader::new(stream);
++			stream
++				.get_mut()
++				.write_all(b"220 mock.example ESMTP\r\n")
++				.await
++				.unwrap();
++			let mut replies = session.into_iter();
++			loop {
++				let mut line = String::new();
++				if stream.read_line(&mut line).await.unwrap() == 0 {
++					break;
++				}
++				commands.push(line.trim().to_owned());
++				let reply = if line.starts_with("EHLO ") || line.starts_with("MAIL FROM:") {
++					"250 mock.example OK\r\n"
++				} else if line.starts_with("RCPT TO:") {
++					match replies.next().expect("Unexpected extra recipient probe") {
++						Reply::Text(text) => text,
++						Reply::Disconnect => break,
++						Reply::Stall => {
++							// The client times out and drops the stream.
++							let mut rest = String::new();
++							stream.read_line(&mut rest).await.unwrap();
++							assert!(rest.is_empty());
++							break;
++						}
++					}
++				} else if line == "QUIT\r\n" {
++					stream.get_mut().write_all(b"221 bye\r\n").await.unwrap();
++					break;
++				} else {
++					panic!("Unexpected SMTP command: {:?}", line);
++				};
++				stream.get_mut().write_all(reply.as_bytes()).await.unwrap();
++			}
++			assert!(replies.next().is_none(), "Expected probe was not sent");
++		}
++		commands
++	});
++	let config = VerifMethodSmtpConfig {
++		smtp_port: port,
++		smtp_timeout: Some(timeout),
++		retries,
++		..Default::default()
++	};
++	let input = CheckEmailInputBuilder::default()
++		.to_email(format!("target@{domain}"))
++		.verif_method(VerifMethod {
++			everything_else: EverythingElseVerifMethod::Smtp(config),
++			..Default::default()
++		})
++		.build()
++		.unwrap();
++	let (result, debug) = crate::smtp::check_smtp(
++		&EmailAddress::from_str(&format!("target@{domain}")).unwrap(),
++		&Name::from_str("127.0.0.1.").unwrap(),
++		domain,
++		&input,
++	)
++	.await;
++	let commands = tokio::time::timeout(Duration::from_secs(5), server)
++		.await
++		.unwrap()
++		.unwrap();
++	(result, debug, commands)
++}
++
++const MISSING: &str = "550 5.1.1 The email account that you tried to reach does not exist\r\n";
++const ACCEPTED: &str = "250 2.1.5 OK\r\n";
++
++fn reachable(result: &Result<SmtpDetails, SmtpError>) -> Reachable {
++	calculate_reachable(&MiscDetails::default(), result)
++}
++
++#[tokio::test]
++async fn accepted_recipient_retains_both_replies() {
++	let (result, debug, commands) = verify(
++		"example.com",
++		vec![vec![Reply::Text(MISSING), Reply::Text(ACCEPTED)]],
++		Duration::from_secs(2),
++	)
++	.await;
++	assert_eq!(reachable(&result), Reachable::Safe);
++	assert_eq!(debug.probes.len(), 2);
++	assert_eq!(debug.probes[0].stage, SmtpProbeStage::CatchAll);
++	assert_eq!(debug.probes[1].stage, SmtpProbeStage::Recipient);
++	let json = serde_json::to_value(&debug).unwrap();
++	assert_eq!(json["probes"][0]["response"]["code"], "550");
++	assert_eq!(json["probes"][1]["response"]["messages"][0], "2.1.5 OK");
++	assert_eq!(json["catch_all_skipped"], false);
++	assert!(commands.iter().all(|command| !command.starts_with("DATA")));
++}
++
++#[tokio::test]
++async fn rejected_recipient_is_invalid_with_original_multiline_reply() {
++	let (result, debug, _) = verify("example.com", vec![vec![Reply::Text(MISSING), Reply::Text("550-5.1.1 The email account does not exist\r\n550 5.1.1 Please check the address\r\n")]], Duration::from_secs(2)).await;
++	assert_eq!(reachable(&result), Reachable::Invalid);
++	let response = debug.probes[1].response.as_ref().unwrap();
++	assert_eq!(response.code, "550");
++	assert_eq!(response.messages.len(), 2);
++}
++
++#[tokio::test]
++async fn catch_all_is_risky_without_claiming_target_was_probed() {
++	let (result, debug, commands) = verify(
++		"example.com",
++		vec![vec![Reply::Text(ACCEPTED)]],
++		Duration::from_secs(2),
++	)
++	.await;
++	assert_eq!(reachable(&result), Reachable::Risky);
++	assert!(result.unwrap().is_catch_all);
++	assert_eq!(debug.probes.len(), 1);
++	assert!(!commands
++		.iter()
++		.any(|command| command.contains("target@example.com")));
++}
++
++#[tokio::test]
++async fn catch_all_refusals_are_unknown_and_never_probe_target() {
++	for reply in [
++		"451 4.7.1 Try again later\r\n",
++		"450 4.2.1 The user you are trying to contact is receiving mail at a rate that prevents delivery\r\n",
++		"550 5.7.1 Recipient address rejected: Access denied\r\n",
++		"550 5.7.1 Policy rejection\r\n",
++		"450 4.1.1 User unknown, try later\r\n",
++		"550 5.2.1 Account disabled\r\n",
++		"452 4.2.2 The recipient's inbox is out of storage space\r\n",
++		"550 Unable to verify user\r\n",
++	] {
++		let (result, debug, commands) = verify("example.com", vec![vec![Reply::Text(reply)]], Duration::from_secs(2)).await;
++		assert_eq!(reachable(&result), Reachable::Unknown, "{reply}");
++		assert_eq!(debug.probes.len(), 1);
++		assert!(debug.probes[0].response.is_some());
++		assert!(!commands.iter().any(|command| command.contains("target@example.com")));
++	}
++}
++
++#[tokio::test]
++async fn recipient_temporary_and_policy_failures_are_unknown() {
++	for reply in [
++		"451 4.7.1 Try again later\r\n",
++		"450 4.2.1 The user you are trying to contact is receiving mail at a rate that prevents delivery\r\n",
++		"550 5.7.1 Recipient address rejected: Access denied\r\n",
++		"252 Cannot verify user\r\n",
++	] {
++		let (result, debug, _) = verify("example.com", vec![vec![Reply::Text(MISSING), Reply::Text(reply)]], Duration::from_secs(2)).await;
++		assert_eq!(reachable(&result), Reachable::Unknown, "{reply}");
++		assert_eq!(debug.probes.len(), 2);
++		assert!(debug.probes[1].response.is_some());
++	}
++}
++
++#[tokio::test]
++async fn failed_attempt_is_preserved_when_retry_succeeds() {
++	let (result, debug, _) = verify(
++		"example.com",
++		vec![
++			vec![Reply::Text("451 4.7.1 Try again later\r\n")],
++			vec![Reply::Text(MISSING), Reply::Text(ACCEPTED)],
++		],
++		Duration::from_secs(2),
++	)
++	.await;
++	assert_eq!(reachable(&result), Reachable::Safe);
++	assert_eq!(
++		debug
++			.probes
++			.iter()
++			.map(|probe| probe.attempt)
++			.collect::<Vec<_>>(),
++		vec![1, 2, 2]
++	);
++	assert_eq!(debug.probes[0].response.as_ref().unwrap().code, "451");
++}
++
++#[tokio::test]
++async fn failed_catch_all_connection_and_timeout_are_unknown_with_evidence() {
++	for reply in [Reply::Disconnect, Reply::Stall] {
++		let (result, debug, _) =
++			verify("example.com", vec![vec![reply]], Duration::from_millis(500)).await;
++		assert_eq!(reachable(&result), Reachable::Unknown);
++		assert_eq!(debug.probes.len(), 1);
++		assert!(debug.probes[0].error.is_some());
++		assert!(debug.probes[0].response.is_none());
++	}
++}
++
++#[tokio::test]
++async fn provider_skip_is_explicit_and_still_checks_target() {
++	let (result, debug, commands) = verify(
++		"gmail.com",
++		vec![vec![Reply::Text(ACCEPTED)]],
++		Duration::from_secs(2),
++	)
++	.await;
++	assert_eq!(reachable(&result), Reachable::Safe);
++	assert!(debug.catch_all_skipped);
++	assert_eq!(debug.probes.len(), 1);
++	assert_eq!(debug.probes[0].stage, SmtpProbeStage::Recipient);
++	assert!(commands
++		.iter()
++		.any(|command| command.contains("target@gmail.com")));
++}
++
++#[tokio::test]
++async fn target_full_inbox_stays_risky_and_disabled_stays_invalid() {
++	for (reply, expected) in [
++		(
++			"452 4.2.2 The recipient's inbox is out of storage space\r\n",
++			Reachable::Risky,
++		),
++		(
++			"550 5.2.1 The email account is disabled\r\n",
++			Reachable::Invalid,
++		),
++	] {
++		let (result, _, _) = verify(
++			"example.com",
++			vec![vec![Reply::Text(MISSING), Reply::Text(reply)]],
++			Duration::from_secs(2),
++		)
++		.await;
++		assert_eq!(reachable(&result), expected);
++	}
++}
+diff --git a/core/src/smtp/connect.rs b/core/src/smtp/connect.rs
+index 76a312b..e89c0fb 100644
+--- a/core/src/smtp/connect.rs
++++ b/core/src/smtp/connect.rs
+@@ -16,6 +16,7 @@
+ 
+ use async_recursion::async_recursion;
+ use async_smtp::commands::{MailCommand, RcptCommand};
++use async_smtp::error::Error as AsyncSmtpError;
+ use async_smtp::extension::ClientId;
+ use async_smtp::{SmtpClient, SmtpTransport};
+ use fast_socks5::client::Config;
+@@ -29,7 +30,7 @@ use tokio::net::TcpStream;
+ 
+ use super::parser;
+ use super::verif_method::VerifMethodSmtp;
+-use super::{SmtpDetails, SmtpError};
++use super::{SmtpDebug, SmtpDetails, SmtpError, SmtpProbe, SmtpProbeStage, SmtpReply};
+ use crate::rules::{has_rule, Rule};
+ use crate::{EmailAddress, LOG_TARGET};
+ 
+@@ -149,35 +150,81 @@ struct Deliverability {
+ async fn check_email_deliverability<S: AsyncBufRead + AsyncWrite + Unpin + Send>(
+ 	smtp_transport: &mut SmtpTransport<S>,
+ 	to_email: &EmailAddress,
++	stage: SmtpProbeStage,
++	attempt: usize,
++	debug: &mut SmtpDebug,
+ ) -> Result<Deliverability, SmtpError> {
+-	match smtp_transport
++	// Insert before awaiting so timeouts retain the stage that failed.
++	debug.probes.push(SmtpProbe {
++		attempt,
++		stage,
++		response: None,
++		error: None,
++	});
++	let result = smtp_transport
+ 		.get_mut()
+ 		.command(RcptCommand::new(to_email.clone().into_inner(), vec![]))
+-		.await
+-	{
+-		// According to RFC 5321, `RCPT TO` command succeeds with 250 and
+-		// 251 codes only (no 3xx codes at all):
+-		// https://tools.ietf.org/html/rfc5321#page-56
+-		//
+-		// Where the 251 code is used for forwarding, which is not our case,
+-		// because we always deliver to the SMTP server hosting the address
+-		// itself.
+-		//
+-		// So, if `response.is_positive()` (which is a condition for
+-		// returning `Ok` from the `command()` method above), then delivery
+-		// succeeds, accordingly to RFC 5321.
+-		Ok(_) => Ok(Deliverability {
++		.await;
++	let probe = debug.probes.last_mut().expect("Just inserted probe");
++	let response = match &result {
++		Ok(response) => Some(response),
++		Err(AsyncSmtpError::Transient(response) | AsyncSmtpError::Permanent(response)) => {
++			Some(response)
++		}
++		Err(error) => {
++			probe.error = Some(error.to_string());
++			None
++		}
++	};
++	probe.response = response.map(|response| SmtpReply {
++		code: response.code.to_string(),
++		messages: response.message.clone(),
++	});
++	match result {
++		// RCPT acceptance is evidence for this probe, not a delivery guarantee.
++		Ok(response) if response.has_code(250) || response.has_code(251) => Ok(Deliverability {
+ 			has_full_inbox: false,
+-			is_deliverable: true, // response.is_positive()
++			is_deliverable: true,
+ 			is_disabled: false,
+ 		}),
++		Ok(response) => Err(SmtpError::AnyhowError(anyhow::anyhow!(
++			"Inconclusive RCPT reply: {} {}",
++			response.code,
++			response.message.join("; ")
++		))),
+ 		Err(err) => {
+ 			// We cast to lowercase, because our matched strings below are all
+ 			// lowercase.
+ 			let err_string = err.to_string().to_lowercase();
++			let permanent = matches!(&err, AsyncSmtpError::Permanent(_));
++			let error = SmtpError::AsyncSmtpError(err);
++			// A policy refusal concerns this probe/sender, not mailbox existence.
++			let policy_refusal = probe.response.as_ref().is_some_and(|response| {
++				response.messages.iter().any(|line| {
++					line.split_whitespace()
++						.next()
++						.is_some_and(|code| code.starts_with("5.7."))
++				})
++			});
++			if policy_refusal || error.get_description().is_some() {
++				return Err(error);
++			}
++			if probe.stage == SmtpProbeStage::CatchAll {
++				// Only an explicit permanent recipient rejection establishes no catch-all.
++				// Full/disabled/random recipients and temporary failures are inconclusive.
++				return if permanent && parser::is_invalid(&err_string, to_email) {
++					Ok(Deliverability {
++						has_full_inbox: false,
++						is_deliverable: false,
++						is_disabled: false,
++					})
++				} else {
++					Err(error)
++				};
++			}
+ 
+ 			// Check if the email account has been disabled or blocked.
+-			if parser::is_disabled_account(&err_string) {
++			if permanent && parser::is_disabled_account(&err_string) {
+ 				return Ok(Deliverability {
+ 					has_full_inbox: false,
+ 					is_deliverable: false,
+@@ -194,17 +241,8 @@ async fn check_email_deliverability<S: AsyncBufRead + AsyncWrite + Unpin + Send>
+ 				});
+ 			}
+ 
+-			// Check error messages that say that user can actually receive
+-			// emails.
+-			// 4.2.1 The user you are trying to contact is receiving mail at a rate that
+-			if err_string
+-				.contains("the user you are trying to contact is receiving mail at a rate that")
+-			{
+-				return Ok(Deliverability {
+-					has_full_inbox: false,
+-					is_deliverable: true,
+-					is_disabled: false,
+-				});
++			if !permanent {
++				return Err(error);
+ 			}
+ 
+ 			// Check that the mailbox doesn't exist.
+@@ -217,7 +255,7 @@ async fn check_email_deliverability<S: AsyncBufRead + AsyncWrite + Unpin + Send>
+ 			}
+ 
+ 			// Return all unparsable errors,.
+-			Err(SmtpError::AsyncSmtpError(err))
++			Err(error)
+ 		}
+ 	}
+ }
+@@ -228,8 +266,11 @@ async fn smtp_is_catch_all<S: AsyncBufRead + AsyncWrite + Unpin + Send>(
+ 	domain: &str,
+ 	host: &str,
+ 	to_email: &EmailAddress,
++	attempt: usize,
++	debug: &mut SmtpDebug,
+ ) -> Result<bool, SmtpError> {
+ 	if has_rule(domain, host, &Rule::SkipCatchAll) {
++		debug.catch_all_skipped = true;
+ 		tracing::debug!(
+ 			target: LOG_TARGET,
+ 			email=to_email.to_string(),
+@@ -247,9 +288,15 @@ async fn smtp_is_catch_all<S: AsyncBufRead + AsyncWrite + Unpin + Send>(
+ 		.collect();
+ 	let random_email = EmailAddress::new(format!("{}@{}", random_email, domain))?;
+ 
+-	check_email_deliverability(smtp_transport, &random_email)
+-		.await
+-		.map(|result| result.is_deliverable)
++	check_email_deliverability(
++		smtp_transport,
++		&random_email,
++		SmtpProbeStage::CatchAll,
++		attempt,
++		debug,
++	)
++	.await
++	.map(|result| result.is_deliverable)
+ }
+ 
+ /// Creates an SMTP future for email verification.
+@@ -258,14 +305,22 @@ async fn create_smtp_future(
+ 	mx_host: &str,
+ 	domain: &str,
+ 	verif_method: &VerifMethodSmtp,
++	attempt: usize,
++	debug: &mut SmtpDebug,
+ ) -> Result<(bool, Deliverability), SmtpError> {
+ 	// FIXME If the SMTP is not connectable, we should actually return an
+ 	// Ok(SmtpDetails { can_connect_smtp: false, ... }).
+ 	let mut smtp_transport = connect_to_smtp_host(to_email, mx_host, verif_method).await?;
+ 
+-	let is_catch_all = smtp_is_catch_all(&mut smtp_transport, domain, mx_host, to_email)
+-		.await
+-		.unwrap_or(false);
++	let is_catch_all = smtp_is_catch_all(
++		&mut smtp_transport,
++		domain,
++		mx_host,
++		to_email,
++		attempt,
++		debug,
++	)
++	.await?;
+ 	let deliverability = if is_catch_all {
+ 		Deliverability {
+ 			has_full_inbox: false,
+@@ -273,7 +328,14 @@ async fn create_smtp_future(
+ 			is_disabled: false,
+ 		}
+ 	} else {
+-		let mut result = check_email_deliverability(&mut smtp_transport, to_email).await;
++		let mut result = check_email_deliverability(
++			&mut smtp_transport,
++			to_email,
++			SmtpProbeStage::Recipient,
++			attempt,
++			debug,
++		)
++		.await;
+ 
+ 		// Some SMTP servers automatically close the connection after an error,
+ 		// so we should reconnect to perform a next command.
+@@ -292,7 +354,14 @@ async fn create_smtp_future(
+ 
+ 				let _ = smtp_transport.quit().await;
+ 				smtp_transport = connect_to_smtp_host(to_email, mx_host, verif_method).await?;
+-				result = check_email_deliverability(&mut smtp_transport, to_email).await;
++				result = check_email_deliverability(
++					&mut smtp_transport,
++					to_email,
++					SmtpProbeStage::Recipient,
++					attempt,
++					debug,
++				)
++				.await;
+ 			}
+ 		}
+ 
+@@ -314,8 +383,10 @@ async fn check_smtp_without_retry(
+ 	mx_host: &str,
+ 	domain: &str,
+ 	verif_method: &VerifMethodSmtp,
++	attempt: usize,
++	debug: &mut SmtpDebug,
+ ) -> Result<SmtpDetails, SmtpError> {
+-	let fut = create_smtp_future(to_email, mx_host, domain, verif_method);
++	let fut = create_smtp_future(to_email, mx_host, domain, verif_method, attempt, debug);
+ 
+ 	let (is_catch_all, deliverability) = match verif_method.config.smtp_timeout {
+ 		Some(smtp_timeout) => {
+@@ -348,6 +419,7 @@ pub async fn check_smtp_with_retry(
+ 	verif_method: &VerifMethodSmtp,
+ 	// Number of remaining retries.
+ 	count: usize,
++	debug: &mut SmtpDebug,
+ ) -> Result<SmtpDetails, SmtpError> {
+ 	tracing::debug!(
+ 		target: LOG_TARGET,
+@@ -359,7 +431,16 @@ pub async fn check_smtp_with_retry(
+ 		"Check SMTP"
+ 	);
+ 
+-	let result = check_smtp_without_retry(to_email, mx_host, domain, verif_method).await;
++	let attempt = verif_method.config.retries - count + 1;
++	let result =
++		check_smtp_without_retry(to_email, mx_host, domain, verif_method, attempt, debug).await;
++	if let Err(error) = &result {
++		if let Some(probe) = debug.probes.last_mut() {
++			if probe.attempt == attempt && probe.response.is_none() && probe.error.is_none() {
++				probe.error = Some(error.to_string());
++			}
++		}
++	}
+ 
+ 	tracing::debug!(
+ 		target: LOG_TARGET,
+@@ -388,9 +469,13 @@ pub async fn check_smtp_with_retry(
+ 					email=to_email.to_string(),
+ 					"Potential greylisting detected, retrying"
+ 				);
+-				check_smtp_with_retry(to_email, mx_host, domain, verif_method, count - 1).await
++				check_smtp_with_retry(to_email, mx_host, domain, verif_method, count - 1, debug)
++					.await
+ 			}
+ 		}
+ 		_ => result,
+ 	}
+ }
++
++#[cfg(test)]
++mod tests;
+diff --git a/core/src/smtp/mod.rs b/core/src/smtp/mod.rs
+index 5b94a0f..e56d266 100644
+--- a/core/src/smtp/mod.rs
++++ b/core/src/smtp/mod.rs
+@@ -75,11 +75,43 @@ pub struct SmtpDetails {
+ 	pub is_disabled: bool,
+ }
+ 
++/// Which recipient was checked by an SMTP probe.
++#[derive(Debug, Deserialize, PartialEq, Serialize)]
++#[serde(rename_all = "snake_case")]
++pub enum SmtpProbeStage {
++	CatchAll,
++	Recipient,
++}
++
++/// An SMTP reply, including its code and all message lines.
++#[derive(Debug, Deserialize, Serialize)]
++pub struct SmtpReply {
++	pub code: String,
++	pub messages: Vec<String>,
++}
++
++/// Evidence from one RCPT TO command. No credentials or message body are recorded.
++#[derive(Debug, Deserialize, Serialize)]
++pub struct SmtpProbe {
++	pub attempt: usize,
++	pub stage: SmtpProbeStage,
++	#[serde(skip_serializing_if = "Option::is_none")]
++	pub response: Option<SmtpReply>,
++	#[serde(skip_serializing_if = "Option::is_none")]
++	pub error: Option<String>,
++}
++
+ /// Debug information on how the SMTP verification went.
+ #[derive(Debug, Default, Deserialize, Serialize)]
+ pub struct SmtpDebug {
+ 	/// The verification method used for the email.
+ 	pub verif_method: SmtpDebugVerifMethod,
++	/// Whether provider rules intentionally omitted the catch-all probe.
++	#[serde(default)]
++	pub catch_all_skipped: bool,
++	/// Replies from every recipient probe, including failed attempts.
++	#[serde(default, skip_serializing_if = "Vec::is_empty")]
++	pub probes: Vec<SmtpProbe>,
+ }
+ 
+ /// Get all email details we can from one single `EmailAddress`, without
+@@ -109,6 +141,7 @@ pub async fn check_smtp(
+ 					.map_err(Into::into),
+ 					SmtpDebug {
+ 						verif_method: SmtpDebugVerifMethod::Headless,
++						..Default::default()
+ 					},
+ 				);
+ 			}
+@@ -122,6 +155,7 @@ pub async fn check_smtp(
+ 						.map_err(Into::into),
+ 					SmtpDebug {
+ 						verif_method: SmtpDebugVerifMethod::Api,
++						..Default::default()
+ 					},
+ 				);
+ 			}
+@@ -136,6 +170,7 @@ pub async fn check_smtp(
+ 					.map_err(Into::into),
+ 					SmtpDebug {
+ 						verif_method: SmtpDebugVerifMethod::Headless,
++						..Default::default()
+ 					},
+ 				);
+ 			}
+@@ -165,22 +200,23 @@ pub async fn check_smtp(
+ 		input.verif_method.get_proxy(email_provider).cloned(),
+ 	);
+ 
+-	(
+-		check_smtp_with_retry(
+-			to_email,
+-			&host_str,
+-			domain,
+-			&verif_method,
+-			verif_method.config.retries,
+-		)
+-		.await,
+-		SmtpDebug {
+-			verif_method: SmtpDebugVerifMethod::Smtp(SmtpDebugVerifMethodSmtp {
+-				host: host_str,
+-				verif_method: smtp_verif_method_config,
+-			}),
+-		},
++	let mut debug = SmtpDebug {
++		verif_method: SmtpDebugVerifMethod::Smtp(SmtpDebugVerifMethodSmtp {
++			host: host_str.clone(),
++			verif_method: smtp_verif_method_config,
++		}),
++		..Default::default()
++	};
++	let result = check_smtp_with_retry(
++		to_email,
++		&host_str,
++		domain,
++		&verif_method,
++		verif_method.config.retries,
++		&mut debug,
+ 	)
++	.await;
++	(result, debug)
+ }
+ 
+ #[cfg(test)]
+diff --git a/core/src/smtp/parser.rs b/core/src/smtp/parser.rs
+index dac3752..f2c4b87 100644
+--- a/core/src/smtp/parser.rs
++++ b/core/src/smtp/parser.rs
+@@ -104,14 +104,10 @@ pub fn is_invalid(e: &str, email: &EmailAddress) -> bool {
+ 	|| e.contains("email doesn't exist")
+ 	// permanent: verify address failed, User not found ***@salemall.vn (on @salemall.vn)
+ 	|| e.contains("verify address failed")
+-	// transient: unable to verify user (on @computan.net)
+-	|| e.contains("unable to verify user")
+ 	// permanent: 5.1.1 Utilisateur inconnu (on @sante.fr)
+ 	|| e.contains("utilisateur inconnu")
+ 	// permanent: 5.1.1
+ 	|| e.contains("permanent: 5.1.1")
+-	// permanent: 5.7.1
+-	|| e.contains("permanent: 5.7.1")
+ }
+ 
+ /// Check that the mailbox has a full inbox.

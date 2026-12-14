@@ -1,0 +1,1 @@
+CREATE INDEX "task_pending_user_idx" ON "task" USING btree ("user_id") WHERE status IN ('queued', 'running');

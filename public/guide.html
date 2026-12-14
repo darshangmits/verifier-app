@@ -1,0 +1,1680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Email Verifier Handbook</title>
+<meta name="description" content="Complete guide to Email Verifier: using it, how verification works, installing and deploying it, and developing it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+:root {
+  --bg: #f5f7f7;
+  --surface: #ffffff;
+  --ink: #152120;
+  --ink-2: #33403f;
+  --muted: #5d6c6a;
+  --line: #d9e1e0;
+  --line-2: #e8eeed;
+  --accent: #0b6b66;
+  --accent-ink: #ffffff;
+  --accent-soft: #e0efed;
+  --code-bg: #eef3f2;
+  --code-ink: #1d2b2a;
+  --safe: #1e7a3c;   --safe-bg: #e3f3e8;
+  --risky: #9a5800;  --risky-bg: #fbeedb;
+  --invalid: #b42318; --invalid-bg: #fbe5e2;
+  --unknown: #52606b; --unknown-bg: #e7ebee;
+  --warn-bg: #fdf3e2; --warn-ink: #7a4a00;
+  --shadow: 0 1px 2px rgba(18, 38, 36, .06), 0 8px 24px rgba(18, 38, 36, .06);
+  --side-w: 290px;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-head: "IBM Plex Sans Condensed", "Arial Narrow", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e1414; --surface: #141c1c; --ink: #e2ebea; --ink-2: #c3d0ce; --muted: #92a3a1;
+    --line: #26312f; --line-2: #1d2726; --accent: #4fc1b7; --accent-ink: #062422; --accent-soft: #15302d;
+    --code-bg: #101919; --code-ink: #d6e3e1;
+    --safe: #56c983; --safe-bg: #14301f; --risky: #f0a83f; --risky-bg: #33250f;
+    --invalid: #f47a6e; --invalid-bg: #3a1a17; --unknown: #a1adb6; --unknown-bg: #222a30;
+    --warn-bg: #2f2410; --warn-ink: #f3c97d;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1414; --surface: #141c1c; --ink: #e2ebea; --ink-2: #c3d0ce; --muted: #92a3a1;
+  --line: #26312f; --line-2: #1d2726; --accent: #4fc1b7; --accent-ink: #062422; --accent-soft: #15302d;
+  --code-bg: #101919; --code-ink: #d6e3e1;
+  --safe: #56c983; --safe-bg: #14301f; --risky: #f0a83f; --risky-bg: #33250f;
+  --invalid: #f47a6e; --invalid-bg: #3a1a17; --unknown: #a1adb6; --unknown-bg: #222a30;
+  --warn-bg: #2f2410; --warn-ink: #f3c97d;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 72px); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 15.5px/1.65 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- Layout ---------- */
+.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
+.side {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  border-right: 1px solid var(--line); background: var(--surface);
+  padding-block: 22px 40px; padding-inline: 18px;
+  display: flex; flex-direction: column; gap: 18px;
+}
+.brand { display: flex; align-items: center; gap: 10px; padding-inline: 6px; }
+.brand-mark {
+  width: 34px; height: 34px; border-radius: 8px; flex: none;
+  background: var(--accent); color: var(--accent-ink);
+  display: grid; place-items: center; font: 600 12px/1 var(--font-mono); letter-spacing: .02em;
+}
+.brand-name { font: 600 17px/1.2 var(--font-head); letter-spacing: .01em; }
+.brand-sub { font-size: 12px; color: var(--muted); }
+.search { position: relative; }
+.search input {
+  width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px 8px 32px;
+}
+.search svg { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--muted); }
+nav.toc { display: flex; flex-direction: column; gap: 16px; }
+.toc-group-label {
+  font: 600 11px/1 var(--font-body); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--muted); padding-inline: 8px; margin-bottom: 6px;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.toc a {
+  display: block; padding: 5px 8px; border-radius: 6px; color: var(--ink-2);
+  text-decoration: none; font-size: 14px; line-height: 1.35;
+}
+.toc a:hover { background: var(--line-2); color: var(--ink); }
+.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.toc-empty { font-size: 13px; color: var(--muted); padding-inline: 8px; }
+.side-foot { margin-top: auto; font-size: 12px; color: var(--muted); padding-inline: 8px; }
+
+.topbar { display: none; }
+main { min-width: 0; padding-inline: 48px; padding-block: 40px 120px; }
+.doc { max-width: 780px; margin-inline: auto; }
+
+/* ---------- Type ---------- */
+h1, h2, h3 { font-family: var(--font-head); text-wrap: balance; color: var(--ink); }
+h1 { font-size: 40px; line-height: 1.1; font-weight: 600; margin: 8px 0 14px; letter-spacing: -.005em; }
+h2 { font-size: 27px; line-height: 1.2; font-weight: 600; margin: 0 0 12px; }
+h3 { font-size: 18.5px; line-height: 1.3; font-weight: 600; margin: 28px 0 8px; }
+p { margin: 0 0 14px; }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 62ch; }
+.eyebrow {
+  font: 600 11.5px/1 var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--accent);
+}
+section.chapter { padding-top: 44px; margin-top: 44px; border-top: 1px solid var(--line); }
+.part-head { margin-top: 72px; display: flex; align-items: baseline; gap: 12px; }
+.part-head .eyebrow { font-size: 12.5px; }
+.part-head::after { content: ""; flex: 1; border-top: 1px solid var(--line); translate: 0 -4px; }
+ul.list, ol.list { margin: 0 0 16px; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+strong { font-weight: 600; }
+code, kbd {
+  font-family: var(--font-mono); font-size: .86em;
+  background: var(--code-bg); color: var(--code-ink);
+  padding: .12em .38em; border-radius: 4px; border: 1px solid var(--line-2);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Blocks ---------- */
+.codeblock { position: relative; margin: 0 0 18px; }
+.codeblock pre {
+  margin: 0; overflow-x: auto; background: var(--code-bg); color: var(--code-ink);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 16px; font: 400 13px/1.6 var(--font-mono); tab-size: 2;
+}
+.codeblock pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.codeblock .c { color: var(--muted); }
+.copy {
+  position: absolute; top: 8px; right: 8px; font: 500 12px/1 var(--font-body);
+  background: var(--surface); color: var(--ink-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 9px; cursor: pointer; opacity: .9;
+}
+.copy:hover { color: var(--accent); border-color: var(--accent); }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.5; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line-2); }
+th { font: 600 12px/1.3 var(--font-body); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+td.wrap code { white-space: normal; }
+.num { font-variant-numeric: tabular-nums; }
+
+.note { border-radius: 8px; padding: 12px 16px; margin: 0 0 18px; background: var(--accent-soft); color: var(--ink); font-size: 14.5px; }
+.note.warn { background: var(--warn-bg); }
+.note-label { display: inline-block; font: 600 11px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.note.warn .note-label { color: var(--warn-ink); }
+.note p:last-child, .note ul:last-child { margin-bottom: 0; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1 var(--font-body);
+  padding: 5px 9px; border-radius: 999px; white-space: nowrap; letter-spacing: .02em;
+}
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip.safe { color: var(--safe); background: var(--safe-bg); }
+.chip.risky { color: var(--risky); background: var(--risky-bg); }
+.chip.invalid { color: var(--invalid); background: var(--invalid-bg); }
+.chip.unknown { color: var(--unknown); background: var(--unknown-bg); }
+
+.verdicts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+.verdict { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.verdict p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.verdict .act { font-size: 13px; color: var(--muted); }
+
+/* architecture diagram */
+.flow { overflow-x: auto; margin: 4px 0 22px; padding-bottom: 4px; }
+.flow-row { display: flex; align-items: stretch; gap: 0; min-width: 760px; }
+.node {
+  flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 10px 11px; display: flex; flex-direction: column; gap: 3px; min-width: 0;
+}
+.node b { font: 600 14px/1.25 var(--font-head); }
+.node span { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.node .port { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); }
+.node.hot { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.arrow { flex: none; width: 26px; display: grid; place-items: center; color: var(--muted); font-family: var(--font-mono); }
+.flow-caption { font-size: 13px; color: var(--muted); margin-top: 8px; min-width: 0; }
+
+.steps { counter-reset: step; list-style: none; padding: 0; margin: 0 0 18px; display: flex; flex-direction: column; gap: 10px; }
+.steps > li { counter-increment: step; position: relative; padding-left: 40px; }
+.steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: 1px;
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font: 600 12.5px/1 var(--font-mono); color: var(--accent); background: var(--accent-soft);
+}
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 0 18px; font-size: 14.5px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+
+.back-top { display: inline-block; margin-top: 64px; font-size: 13px; }
+.no-results[hidden] { display: none; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 980px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .side {
+    position: fixed; inset: 0 auto 0 0; width: min(88vw, 320px); z-index: 30;
+    transform: translateX(-102%); transition: transform .22s ease; box-shadow: var(--shadow);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 22px);
+  }
+  body.nav-open .side { transform: none; }
+  .scrim { position: fixed; inset: 0; background: rgba(8, 16, 15, .42); z-index: 25; }
+  .topbar {
+    display: flex; align-items: center; gap: 12px;
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+    padding: 10px 16px;
+  }
+  .topbar button {
+    font: 500 14px/1 var(--font-body); color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  }
+  .topbar .t { font: 600 16px/1.2 var(--font-head); }
+  main { padding-inline: 16px; padding-block: 24px 96px; }
+  h1 { font-size: 32px; }
+  h2 { font-size: 24px; }
+}
+@media (max-width: 560px) {
+  .verdicts { grid-template-columns: minmax(0, 1fr); }
+  .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .kv dd { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <button type="button" id="menuBtn" aria-controls="sidebar" aria-expanded="false">Menu</button>
+  <span class="t">Email Verifier Handbook</span>
+</div>
+
+<div class="shell">
+  <aside class="side" id="sidebar" aria-label="Contents">
+    <div class="brand">
+      <div class="brand-mark">250</div>
+      <div>
+        <div class="brand-name">Email Verifier</div>
+        <div class="brand-sub">Handbook · Sept 2026</div>
+      </div>
+    </div>
+    <div class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input id="filter" type="search" placeholder="Filter topics" aria-label="Filter topics" autocomplete="off">
+    </div>
+    <nav class="toc" id="toc"></nav>
+    <p class="toc-empty no-results" id="noResults" hidden>No topic matches that filter.</p>
+    <div class="side-foot">Engine: check-if-email-exists (Reacher fork) · App: verifier-app</div>
+  </aside>
+
+  <main id="top">
+    <article class="doc">
+
+      <!-- ================= OVERVIEW ================= -->
+      <header data-group="Overview">
+        <div class="eyebrow">Overview</div>
+        <h1 id="introduction" data-title="Introduction">Email Verifier Handbook</h1>
+        <p class="lede">One place for how the verifier works, how to use it, how it reaches its answers, and how to install, run and develop it on your own server.</p>
+        <p>The verifier tells you whether an email address can receive mail, without sending any email. People sign up on the website, check single addresses or upload lists, and download the results. A checker engine asks each address's mail server over SMTP whether the mailbox exists.</p>
+        <dl class="kv">
+          <dt>Your site</dt><dd><code>https://verify.example.com</code></dd>
+          <dt>Engine repository</dt><dd><code>&lt;engine-repository-url&gt;</code> (Rust, based on the open-source Reacher project)</dd>
+          <dt>App repository</dt><dd><code>&lt;app-repository-url&gt;</code> (Next.js website + dispatcher)</dd>
+          <dt>Price model</dt><dd>Free, with a fair-use daily cap per user (default 2,000 checks)</dd>
+        </dl>
+        <div class="note">
+          <span class="note-label">Who this is for</span>
+          <p>Anyone who uses, hosts or develops the verifier. The “Using the app” part needs no technical background. The Setup and Operations parts assume SSH access to a Linux server.</p>
+        </div>
+      </header>
+
+      <section class="chapter" id="architecture" data-group="Overview" data-title="Architecture">
+        <h2>Architecture</h2>
+        <p>Four pieces work together. The website and the checker never talk to each other directly: they share only the PostgreSQL database. The dispatcher sits between the database and the engine.</p>
+        <div class="flow" role="img" aria-label="Request path: visitor, Cloudflare, Apache, Next.js website, PostgreSQL database, dispatcher, checker engine, recipient mail servers">
+          <div class="flow-row">
+            <div class="node"><b>Visitor</b><span>Browser</span></div>
+            <div class="arrow">→</div>
+            <div class="node"><b>Cloudflare</b><span>Proxy, TLS</span></div>
+            <div class="arrow">→</div>
+            <div class="node"><b>Apache</b><span class="port">:443</span><span>Real-IP headers</span></div>
+            <div class="arrow">→</div>
+            <div class="node"><b>Website</b><span class="port">127.0.0.1:3000</span><span>Next.js · PM2</span></div>
+            <div class="arrow">→</div>
+            <div class="node hot"><b>PostgreSQL</b><span>Users, jobs, tasks, results</span></div>
+            <div class="arrow">←</div>
+            <div class="node"><b>Dispatcher</b><span>Fair queue · systemd</span></div>
+            <div class="arrow">→</div>
+            <div class="node"><b>Engine</b><span class="port">127.0.0.1:8788</span><span>Reacher · systemd</span></div>
+            <div class="arrow">→</div>
+            <div class="node"><b>Mail servers</b><span class="port">:25</span><span>SMTP, no email sent</span></div>
+          </div>
+          <p class="flow-caption">The website writes jobs into PostgreSQL. The dispatcher takes tasks from there, calls the engine, and writes answers back. Only Apache is reachable from the internet.</p>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Piece</th><th>Job</th><th>Runs as</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Website</strong></td><td>Every page people see, the login system, and small API routes the pages call. It never checks email itself.</td><td>PM2 process <code>verifier-web</code> in <code>/srv/verifier-app</code></td></tr>
+            <tr><td><strong>Database</strong></td><td>The single source of truth: accounts, every job and address, results, usage and activity.</td><td>PostgreSQL on the server</td></tr>
+            <tr><td><strong>Dispatcher</strong></td><td>Takes waiting addresses fairly between users, respects daily caps, calls the engine, saves answers, retries when appropriate.</td><td>systemd unit (normally <code>verifier-dispatcher</code>)</td></tr>
+            <tr><td><strong>Engine</strong></td><td>Talks to mail servers on port 25 to find out whether a mailbox exists. Sends no message body.</td><td>systemd unit serving port 8788</td></tr>
+          </tbody>
+        </table></div>
+        <p>The engine runs in <strong>direct mode</strong> (<code>RCH__WORKER__ENABLE=false</code>). Reacher’s own RabbitMQ worker mode is not needed; the dispatcher does the queueing.</p>
+      </section>
+
+      <section class="chapter" id="glossary" data-group="Overview" data-title="Key terms">
+        <h2>Key terms</h2>
+        <div class="table-wrap"><table>
+          <tbody>
+            <tr><td><strong>Job</strong></td><td>One single check or one uploaded list.</td></tr>
+            <tr><td><strong>Task</strong></td><td>One address inside a job.</td></tr>
+            <tr><td><strong>MX host</strong></td><td>A mail server a domain publishes to receive its email. Most domains list several, in preference order.</td></tr>
+            <tr><td><strong>Probe</strong></td><td>One <code>RCPT TO</code> question the engine asks a mail server: “would you accept mail for this address?”</td></tr>
+            <tr><td><strong>Catch-all</strong></td><td>A domain that accepts mail for every address, real or not. Its mailboxes can’t be confirmed over SMTP.</td></tr>
+            <tr><td><strong>Greylisting</strong></td><td>A server that turns away first-time senders with “try again later” and accepts them after a wait.</td></tr>
+            <tr><td><strong>PTR / reverse DNS</strong></td><td>The name an IP address points back to. Strict mail servers expect it to match the name the engine introduces itself with.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <!-- ================= USING THE APP ================= -->
+      <div class="part-head"><span class="eyebrow">Using the app</span></div>
+
+      <section class="chapter" id="accounts" data-group="Using the app" data-title="Accounts and roles" style="border-top:0; margin-top:8px; padding-top:20px">
+        <h2>Accounts and roles</h2>
+        <p>People sign up with email and password, and confirm their address from the email they receive. Google sign-in appears on the login and sign-up pages when it is configured on the server. Everything except the landing, login and sign-up pages requires a login.</p>
+        <h3>Two-factor authentication</h3>
+        <p>Anyone can turn it on under <strong>Account → Set up two-factor authentication</strong>: confirm the password, scan the QR code with an authenticator app, enter the 6-digit code and save the backup codes. From then on every login asks for a code from the app, with the password and with <strong>Continue with Google</strong> alike. <strong>Lost your phone? Use a backup code</strong> accepts each backup code once. Setting it up needs a password, so someone who has only used Google sets one first with <strong>Forgot password</strong>.</p>
+        <p>There are three roles: <code>user</code>, <code>admin</code> and <code>super_admin</code>.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Action</th><th>Admin</th><th>Super Admin</th></tr></thead>
+          <tbody>
+            <tr><td>View users, activity and platform statistics</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Change a normal user’s daily cap or suspend them</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Delete a normal user</td><td>Yes, with confirmation</td><td>Yes, with confirmation</td></tr>
+            <tr><td>Modify or delete another Admin</td><td>No</td><td>Yes</td></tr>
+            <tr><td>Grant or remove Admin / Super Admin</td><td>No</td><td>Yes</td></tr>
+            <tr><td>Cancel or recheck another Admin’s jobs</td><td>No</td><td>Yes</td></tr>
+            <tr><td>Change your own role, suspend or delete yourself</td><td>No</td><td>No</td></tr>
+          </tbody>
+        </table></div>
+        <ul class="list">
+          <li>Addresses in <code>ADMIN_EMAILS</code> become regular Admins when they sign up. That setting never grants Super Admin.</li>
+          <li>The last active, verified Super Admin can’t be deleted, downgraded or suspended. PostgreSQL enforces this (migration <code>0005</code>).</li>
+          <li>Role and access changes sign the affected person out of all sessions.</li>
+          <li>Deleting a user removes their jobs, results and usage; the admin’s audit entry is kept. If their checks are running, suspend them first and let the checks finish.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="single-check" data-group="Using the app" data-title="Single check">
+        <h2>Single check</h2>
+        <p>Open <strong>Single check</strong>, enter an address and start. The check jumps ahead of lists in the queue and usually answers in 2 to 10 seconds.</p>
+        <p>If the checker is offline, or the address’s mail server says “try again later”, the check stays queued. The page says so, and the answer appears under <strong>Recent checks</strong> when it’s done.</p>
+      </section>
+
+      <section class="chapter" id="bulk-lists" data-group="Using the app" data-title="Bulk lists">
+        <h2>Bulk lists</h2>
+        <ol class="steps">
+          <li>Open <strong>Bulk check</strong> and upload a CSV, paste addresses, paste a public Google Sheet link, or choose a sheet from Google Drive (when enabled). The page finds the email column and keeps your other columns.</li>
+          <li>A free pre-check runs in the browser and again on the server. It flags addresses that don’t need an SMTP check. You see Total, Unique, Duplicates and Skipped before you start. Duplicates stay in the results but are checked only once.</li>
+          <li>Start the list. Up to 10,000 addresses per list; the queue works through them fairly alongside other users.</li>
+          <li>The results page updates every few seconds. You can close it; the work continues on the server.</li>
+          <li>Download a CSV with your original columns plus the result columns.</li>
+        </ol>
+        <h3>Free pre-check</h3>
+        <p>Skipped addresses cost nothing and are marked “skipped” with the reason. A suspected typo (one letter away from a popular provider) is confirmed with a DNS lookup first: it’s skipped only when the domain has no mail server, a null MX, or doesn’t exist. If the lookup itself fails, the address is checked rather than skipped. The upload preview asks the server the same question, so its counts match the job.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Kind</th><th>Example</th><th>Skipped by default</th></tr></thead>
+          <tbody>
+            <tr><td>Invalid format</td><td><code>jane@@example</code></td><td>Yes</td></tr>
+            <tr><td>Likely domain typo</td><td><code>jane@gmial.com</code> (suggests <code>gmail.com</code>)</td><td>Yes, but only when the domain can’t receive email. Real domains one letter away, such as <code>aon.com</code> or <code>yahoo.co.id</code>, are checked normally.</td></tr>
+            <tr><td>Disposable address</td><td>Temporary inbox services</td><td>Yes</td></tr>
+            <tr><td>Shared role address</td><td><code>info@</code>, <code>support@</code></td><td>No (checked, and marked risky)</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Progress</h3>
+        <p>Total = Unique + Duplicates. Unique = Verified + Pending + In progress + Failed + Stopped + Skipped. <strong>Failed</strong> means a check couldn’t finish after its allowed attempts; it is refunded and is different from an <span class="chip unknown">unknown</span> verdict.</p>
+        <h3>Google Sheets</h3>
+        <p>With <strong>Choose from Google Drive</strong> and <strong>Write results back to this sheet</strong> ticked, three columns are added after your data: <em>Verification status</em>, <em>Verification reason</em> and <em>Checked at</em>. Existing cells aren’t changed. Results are matched by email, so sorting or inserting rows during the job is fine. The app can open only the files you pick. A pasted public sheet link imports without write-back.</p>
+        <h3>Actions and downloads</h3>
+        <ul class="list">
+          <li><strong>Pause</strong> stops new checks from starting. Checks already running finish and save. A paused list survives closing the browser and restarting the dispatcher.</li>
+          <li><strong>Resume</strong> continues the same list. Finished rows are never checked again; daily limits and retry waits still apply.</li>
+          <li><strong>Stop</strong> is permanent. Every finished result is kept and downloadable, but the list can’t be resumed or rechecked.</li>
+          <li><strong>Re-check</strong> queues addresses of a finished list again: the <span class="chip unknown">unknown</span> ones by default, or the risky, invalid, failed or safe ones, or everything. Each re-checked address uses a daily check again. Re-checking safe addresses is useful before sending to an older list, since mailboxes get closed over time.</li>
+          <li><strong>Download</strong> filters: <code>usable</code> (safe + risky), <code>safe</code>, <code>invalid</code>, <code>unknown</code>, or <code>all</code>.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="results" data-group="Using the app" data-title="Understanding results">
+        <h2>Understanding results</h2>
+        <p>Every checked address gets one of four verdicts, plus a plain-English reason.</p>
+        <div class="verdicts">
+          <div class="verdict"><span class="chip safe">safe</span><p>The mail server accepted this mailbox during the check.</p><p class="act">Send to it. Delivery is still not guaranteed: SMTP acceptance is not a delivery receipt.</p></div>
+          <div class="verdict"><span class="chip risky">risky</span><p>May work, but a catch-all domain, disposable service, shared role address or full inbox.</p><p class="act">Send with care; watch bounces.</p></div>
+          <div class="verdict"><span class="chip invalid">invalid</span><p>The mailbox doesn’t exist, is disabled, or the domain can’t receive mail.</p><p class="act">Remove it.</p></div>
+          <div class="verdict"><span class="chip unknown">unknown</span><p>The mail server gave no clear answer: blocked, timed out, or refused temporarily.</p><p class="act">Recheck later; don’t treat it as invalid.</p></div>
+        </div>
+        <h3>Common reasons for unknown</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Reason shown</th><th>What it means</th></tr></thead>
+          <tbody>
+            <tr><td>The mail server blocked the checker’s internet address</td><td>The server’s IP is on a blocklist. Common with Outlook and Yahoo. See <a href="#accuracy">Accuracy and limits</a>.</td></tr>
+            <tr><td>Requires reverse DNS for the checker’s address</td><td>The server’s PTR record is missing or doesn’t match the engine’s <code>HELLO_NAME</code>.</td></tr>
+            <tr><td>The catch-all check was inconclusive</td><td>The first probe (a random address) got no clear answer, so the real address wasn’t asked.</td></tr>
+            <tr><td>The mail server refused the checker’s sender address</td><td>The server rejected <code>FROM_EMAIL</code> (“Sender address rejected”, “Sender verify failed”), so it said nothing about this mailbox. Make <code>FROM_EMAIL</code> a real mailbox that can receive mail. Saved at once: waiting won’t change it.</td></tr>
+            <tr><td>The domain has no mail server</td><td>No MX records, or a null MX (“.”) that declares the domain accepts no email. This is <span class="chip invalid">invalid</span>, not unknown.</td></tr>
+            <tr><td>Did not answer in time / could not connect</td><td>Timeout or connection failure on every mail server tried.</td></tr>
+          </tbody>
+        </table></div>
+        <p>To see exactly what the mail server said, open a row and choose <strong>Show raw data</strong>. The <code>debug.smtp.probes</code> list holds every reply, including the server that sent it (<code>mx_host</code>).</p>
+      </section>
+
+      <!-- ================= HOW VERIFICATION WORKS ================= -->
+      <div class="part-head"><span class="eyebrow">How verification works</span></div>
+
+      <section class="chapter" id="pipeline" data-group="How verification works" data-title="The check pipeline" style="border-top:0; margin-top:8px; padding-top:20px">
+        <h2>The check pipeline</h2>
+        <p>For each address the engine runs these steps in order, and stops early when the answer is already clear.</p>
+        <ol class="steps">
+          <li><strong>Syntax.</strong> Is it a well-formed address? If not: <span class="chip invalid">invalid</span>.</li>
+          <li><strong>MX lookup.</strong> Does the domain publish mail servers? None: <span class="chip invalid">invalid</span>. A DNS failure: <span class="chip unknown">unknown</span>.</li>
+          <li><strong>Flags.</strong> Disposable service? Shared role address? These make an otherwise good answer <span class="chip risky">risky</span>.</li>
+          <li><strong>Choose a method.</strong> The first MX host decides the provider (Gmail, Microsoft 365, Outlook consumer, Yahoo, Proofpoint, Mimecast, or other). All run over SMTP in production.</li>
+          <li><strong>SMTP probing.</strong> A catch-all probe, then the real address, as described next.</li>
+          <li><strong>Classification.</strong> Combine the reply with the flags into one verdict.</li>
+        </ol>
+        <div class="table-wrap"><table>
+          <thead><tr><th>SMTP outcome</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>Mailbox rejected, disabled, or no mail server</td><td><span class="chip invalid">invalid</span></td></tr>
+            <tr><td>Accepted, but catch-all domain, full inbox, disposable or role address</td><td><span class="chip risky">risky</span></td></tr>
+            <tr><td>Accepted, none of the above</td><td><span class="chip safe">safe</span></td></tr>
+            <tr><td>No clear answer from any server</td><td><span class="chip unknown">unknown</span></td></tr>
+          </tbody>
+        </table></div>
+        <p>An explicit rejection outranks the role and disposable flags: a rejected <code>info@</code> address is <span class="chip invalid">invalid</span>, not risky.</p>
+      </section>
+
+      <section class="chapter" id="smtp-probing" data-group="How verification works" data-title="SMTP probing">
+        <h2>SMTP probing</h2>
+        <p>The engine connects over IPv4 first and uses IPv6 only when no IPv4 address answers: Gmail, Microsoft and others are much stricter with IPv6 senders, and a server’s IPv6 address rarely has reverse DNS. It connects to the mail server on port 25 and introduces itself (<code>EHLO</code> with <code>HELLO_NAME</code>, <code>MAIL FROM</code> with <code>FROM_EMAIL</code>). It never sends <code>DATA</code>, so no email is delivered. A typical exchange:</p>
+        <div class="codeblock"><pre><code><span class="c">S:</span> 220 mx.example.org ESMTP ready
+<span class="c">C:</span> EHLO mx-check.example.com
+<span class="c">S:</span> 250 mx.example.org Hello
+<span class="c">C:</span> MAIL FROM:&lt;check@example.com&gt;
+<span class="c">S:</span> 250 2.1.0 Sender OK
+<span class="c">C:</span> RCPT TO:&lt;jane.doe@example.org&gt;
+<span class="c">S:</span> 550 5.1.1 No such user here      <span class="c"># mailbox doesn't exist: invalid</span>
+<span class="c">C:</span> QUIT                              <span class="c"># nothing was sent</span></code></pre></div>
+        <h3>1. Catch-all probe</h3>
+        <p>The engine first asks about a made-up 15-character address at the domain. It’s the same address for a domain every time, so a greylisting server (one that turns away a new sender and recipient pair until it’s retried) lets the retry through.</p>
+        <p>A domain that accepts the made-up address is remembered as catch-all for 24 hours. Further addresses there are answered <span class="chip risky">risky</span> (catch-all) without contacting the server again, marked <code>catch_all_cached</code> in the raw data. Lists with many addresses at one catch-all domain finish faster, and that server sees one connection instead of hundreds. Restarting the engine empties this memory.</p>
+        <ul class="list">
+          <li>Explicitly rejected: the domain isn’t catch-all, so the real address is worth asking.</li>
+          <li>Accepted: the domain accepts everything. The result is <span class="chip risky">risky</span> and the real address is never asked.</li>
+          <li>Anything else (temporary refusal, policy block, timeout): <span class="chip unknown">unknown</span>.</li>
+        </ul>
+        <p>Gmail, Hotmail and Outlook consumer servers skip this probe (<code>catch_all_skipped: true</code>). Outlook consumer servers reject a second recipient with <code>4.5.3 ATTR38</code>, so asking twice would break the check.</p>
+        <h3>2. The real address, on a fresh connection</h3>
+        <p>The engine closes the first connection and asks about the real address on a new one. Some servers answer later recipients in a session differently from the first, so sharing a connection could mislead. If that connection drops mid-question, the engine reconnects once.</p>
+        <h3>3. Backup mail servers</h3>
+        <p>MX hosts are tried in preference order, up to three. The next host is tried only when the current one:</p>
+        <ul class="list">
+          <li>refused, reset or couldn’t open the connection (the TCP connect is limited to 10 seconds), or</li>
+          <li>gave a temporary refusal before answering any recipient question.</li>
+        </ul>
+        <p>A host that answered any recipient question has spoken for the domain. Refusals that blame the checker’s IP don’t trigger a fallback, because every host would say the same. Timeouts during the conversation don’t either, since each would add a full SMTP timeout.</p>
+        <div class="note">
+          <span class="note-label">Why a backup can’t fake a safe</span>
+          <p>Backup MX relays often accept any recipient. The catch-all probe runs on every host, so such a relay shows up as <span class="chip risky">risky</span>, not <span class="chip safe">safe</span>.</p>
+        </div>
+        <h3>Timeouts</h3>
+        <p><code>smtp_timeout</code> (45 seconds) bounds each attempt, including both connections. The website-to-engine request allows up to 180 seconds.</p>
+      </section>
+
+      <section class="chapter" id="reply-codes" data-group="How verification works" data-title="SMTP reply codes">
+        <h2>SMTP reply codes</h2>
+        <p>Mail servers answer with a three-digit code, usually followed by an enhanced status code such as <code>5.1.1</code>. The engine reads the enhanced code on every reply line first, and falls back to the wording only when there is no recognized code.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Reply</th><th>Meaning</th><th>Result for the address</th></tr></thead>
+          <tbody>
+            <tr><td><code>250</code> / <code>251</code></td><td>Recipient accepted</td><td><span class="chip safe">safe</span> (or risky if flagged)</td></tr>
+            <tr><td><code>5.1.1</code>, <code>5.1.6</code>, <code>5.1.10</code></td><td>No such mailbox, mailbox moved, recipient domain has a null MX</td><td><span class="chip invalid">invalid</span></td></tr>
+            <tr><td class="wrap"><code>5.4.1 Recipient address rejected: Access denied</code></td><td>Microsoft 365 directory check: no such recipient in this tenant</td><td><span class="chip invalid">invalid</span></td></tr>
+            <tr><td><code>5.2.1</code></td><td>Mailbox disabled</td><td><span class="chip invalid">invalid</span>, <code>is_disabled</code></td></tr>
+            <tr><td><code>4.2.2</code> / <code>5.2.2</code></td><td>Mailbox full</td><td><span class="chip risky">risky</span>, <code>has_full_inbox</code></td></tr>
+            <tr><td><code>5.7.x</code></td><td>Policy refusal (sender, IP, content rules)</td><td><span class="chip unknown">unknown</span></td></tr>
+            <tr><td><code>4xx</code> (e.g. <code>451 4.7.1</code>)</td><td>Try again later: greylisting, rate limits</td><td><span class="chip unknown">unknown</span>, retried after a wait</td></tr>
+            <tr><td><code>252</code></td><td>Server won’t verify the user</td><td><span class="chip unknown">unknown</span></td></tr>
+          </tbody>
+        </table></div>
+        <ul class="list">
+          <li>A mailbox code outranks loose wording such as “blocked” or “access denied”. The exception is a reply blaming the sender’s IP reputation (Spamhaus, blacklist, DNSBL, Barracuda and similar), which stays unknown.</li>
+          <li>Gmail and Yandex report a missing mailbox under a policy code: <code>5.7.1 Email doesn’t exist</code> and <code>5.7.1 No such user!</code>. A <code>5.7.x</code> reply whose wording only ever means “no such mailbox” is treated as invalid, unless it also blames the checker’s IP.</li>
+          <li>AOL and Yahoo say <code>250 recipient ok</code> for every address and reject unknown ones only after a message is sent (<code>554 … This user doesn’t have a aol.com account</code>), which the checker never does. Their addresses are therefore <span class="chip risky">risky</span>: they can’t be confirmed over SMTP.</li>
+          <li>A reply about the checker’s own sender address (“Sender address rejected”, “Sender verify failed”) never decides the recipient’s verdict, even when it uses recipient-like words; it stays <span class="chip unknown">unknown</span>.</li>
+          <li>A domain whose only mail server is “.” (a null MX) or <code>localhost</code> accepts no email: <span class="chip invalid">invalid</span>, with no connection made.</li>
+          <li>Without a code, “disabled”, “discontinued” or “inactive” count only when they describe an account, mailbox, user or recipient. <code>550 Relaying disabled</code> is not a disabled mailbox.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="providers" data-group="How verification works" data-title="Email providers">
+        <h2>Email providers</h2>
+        <p>Every provider is checked over SMTP. What differs is how each one says “no such mailbox”.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Provider</th><th>Mail servers</th><th>Missing mailbox reply</th></tr></thead>
+          <tbody>
+            <tr><td>Gmail, Google Workspace</td><td><code>*.google.com</code></td><td class="wrap"><code>550 5.1.1 … does not exist</code>, or <code>5.7.1 Email doesn’t exist</code></td></tr>
+            <tr><td>Outlook, Hotmail</td><td><code>*.olc.protection.outlook.com</code></td><td class="wrap"><code>550 5.5.0 Requested action not taken: mailbox unavailable</code></td></tr>
+            <tr><td>Microsoft 365, GoDaddy Microsoft 365</td><td><code>*.mail.protection.outlook.com</code></td><td class="wrap"><code>550 5.4.1 Recipient address rejected: Access denied</code> (or accepts all: risky)</td></tr>
+            <tr><td>Yahoo, AOL, AIM</td><td><code>*.yahoodns.net</code></td><td class="wrap">None: <code>250 recipient ok</code> for every address, so results are <span class="chip risky">risky</span></td></tr>
+            <tr><td>Yandex, Yandex 360</td><td><code>mx.yandex.ru</code>, <code>mx.yandex.net</code></td><td class="wrap"><code>550 5.7.1 No such user!</code></td></tr>
+            <tr><td>Zoho Mail</td><td><code>mx.zoho.*</code>, <code>smtpin.zoho.*</code></td><td class="wrap"><code>550 5.1.1 User does not exist</code></td></tr>
+            <tr><td>IONOS</td><td><code>mx00.ionos.*</code>, <code>mx01.ionos.*</code></td><td class="wrap"><code>550 Requested action not taken: mailbox unavailable</code></td></tr>
+            <tr><td>OVHcloud MX Plan</td><td><code>mx*.mail.ovh.net</code></td><td class="wrap"><code>550 5.1.1 … User unknown in virtual mailbox table</code></td></tr>
+            <tr><td>Hostinger</td><td><code>mx1.hostinger.com</code>, <code>mx2.hostinger.com</code></td><td class="wrap"><code>550 5.1.1 … Recipient address rejected: User unknown</code></td></tr>
+            <tr><td>GoDaddy Workspace</td><td><code>smtp.secureserver.net</code>, <code>mailstore1.secureserver.net</code></td><td class="wrap"><code>550 5.1.1 … Recipient not found</code></td></tr>
+            <tr><td>Proton Mail</td><td><code>mail.protonmail.ch</code></td><td class="wrap"><code>550 5.1.1 … Address does not exist</code></td></tr>
+            <tr><td>Namecheap Private Email</td><td><code>mx1.privateemail.com</code></td><td class="wrap"><code>450 4.1.1 … unverified address: Mailbox might be disabled, full, or may not exist</code> (temporary code, treated as invalid)</td></tr>
+            <tr><td>Fastmail</td><td><code>in1-smtp.messagingengine.com</code></td><td class="wrap"><code>550 5.1.1 … User unknown in local recipient table</code></td></tr>
+            <tr><td>Rackspace Email</td><td><code>mx1.emailsrvr.com</code></td><td class="wrap"><code>550 5.1.1 … User unknown in relay recipient table</code></td></tr>
+            <tr><td>GMX, web.de, mail.com</td><td><code>mx00.gmx.net</code></td><td class="wrap"><code>550 Requested action not taken: mailbox unavailable</code></td></tr>
+            <tr><td>Migadu</td><td><code>aspmx1.migadu.com</code></td><td class="wrap"><code>550 5.1.1 … User unknown</code></td></tr>
+            <tr><td>Purelymail</td><td><code>mailserver.purelymail.com</code></td><td class="wrap">Greylists first (<code>451 4.7.1 Try again later</code>); answered on a later retry</td></tr>
+          </tbody>
+        </table></div>
+        <p>OVHcloud, AOL and Yahoo refuse to answer at all until the checker’s IP has reverse DNS matching <code>HELLO_NAME</code>; IONOS, Microsoft, Fastmail and Rackspace refuse IPs on Spamhaus lists, and GMX refuses them at connection. Migadu needs reverse DNS too. For greylisting servers, the made-up catch-all address is the same for a domain on every try, so the retries after 10 and 30 minutes get through.</p>
+      </section>
+
+      <section class="chapter" id="retries" data-group="How verification works" data-title="Retries">
+        <h2>Retries</h2>
+        <p>Retries happen in two places, for different reasons.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Where</th><th>When</th><th>What happens</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Engine</strong></td><td>An unexplained error, if <code>retries</code> &gt; 1</td><td>Tries the same host again immediately. Production uses the default of 1, so this rarely applies.</td></tr>
+            <tr><td><strong>Engine</strong></td><td>Preferred mail server unreachable</td><td>Tries the next MX host (see <a href="#smtp-probing">SMTP probing</a>).</td></tr>
+            <tr><td><strong>Dispatcher</strong></td><td>Result is unknown because the server said “try again later”, or no mail server could be connected to</td><td>Task goes back in the queue, check refunded, rechecked after <strong>10 minutes</strong>, then <strong>30 minutes</strong>. The third answer is saved.</td></tr>
+            <tr><td><strong>Dispatcher</strong></td><td>Engine unreachable, 5xx, malformed answer</td><td>Task stays queued without using an attempt; dispatch pauses until the engine is healthy again.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Blocked-IP and missing-reverse-DNS answers are saved at once, because waiting won’t change them.</p>
+      </section>
+
+      <section class="chapter" id="accuracy" data-group="How verification works" data-title="Accuracy and limits">
+        <h2>Accuracy and limits</h2>
+        <p>The biggest factor in accuracy is how mail servers judge the <strong>checker’s IP address</strong>. The code can only interpret answers; a distrusted IP gets no answers.</p>
+        <h3>What makes mail servers answer</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Requirement</th><th>Why</th><th>How to check</th></tr></thead>
+          <tbody>
+            <tr><td>Not on blocklists</td><td>Microsoft, Proofpoint, Mimecast, Barracuda and many companies refuse listed IPs outright.</td><td class="wrap">Spamhaus’s IP lookup page; <code>dig</code> against <code>zen.spamhaus.org</code>, <code>b.barracudacentral.org</code></td></tr>
+            <tr><td>Reverse DNS (PTR) matching <code>HELLO_NAME</code></td><td>Gmail, Outlook and Yahoo expect the IP to point back to the name the engine introduces itself with, on IPv4 and IPv6, and that name to point to the IP. Behind Cloudflare, use a DNS-only (grey cloud) name for this.</td><td class="wrap"><code>dig -x SERVER_IP +short</code></td></tr>
+            <tr><td>Real <code>HELLO_NAME</code></td><td>Introducing itself as <code>localhost</code> gets an IP listed on Spamhaus’s exploits list.</td><td>Engine environment file</td></tr>
+            <tr><td>Real <code>FROM_EMAIL</code> mailbox</td><td>Some company servers verify the sender before answering (“Sender verify failed”).</td><td>An address on your domain that can receive mail</td></tr>
+            <tr><td>Modest speed</td><td>Checking too fast gets the IP listed. Guide defaults: 10 per minute, 5,000 per day for the whole platform.</td><td><code>RCH__THROTTLE__…</code> settings</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Self-check</h3>
+        <p>At start-up and every hour, the engine checks its own sending setup: that the server has an IPv4 address, that its reverse DNS exists and points back to it, that <code>HELLO_NAME</code> matches it, that the IP isn’t listed on Spamhaus ZEN or SpamCop, that <code>FROM_EMAIL</code>’s domain receives mail, and that outgoing port 25 opens. Problems are written to the engine log (<code>Self-check: …</code>), served at the engine’s <code>GET /v1/self_check</code>, and shown on Admin → Platform under <strong>Sending setup</strong>. A blocklist that refuses to answer the server’s DNS resolver shows as “not checked”, not as a listing.</p>
+        <div class="note warn">
+          <span class="note-label">Home connections</span>
+          <p>A home broadband IP is usually on Spamhaus’s policy list for residential ranges, and has no reverse DNS you control. Checks from one return many unknowns. Run the engine on a server with a clean IP for this reason. Never use the checker’s IP for sending bulk email.</p>
+        </div>
+        <h3>What SMTP can’t tell you</h3>
+        <ul class="list">
+          <li><strong>Catch-all domains</strong> accept every address, so their mailboxes stay <span class="chip risky">risky</span>. This includes Microsoft 365 tenants without directory-based edge blocking.</li>
+          <li><strong>Accepted is not delivered.</strong> A server can accept at <code>RCPT TO</code> and bounce the message later. Real bounces are stronger evidence than any SMTP check.</li>
+          <li><strong>Yahoo and AOL</strong> accept every address during the check, so their addresses stay <span class="chip risky">risky</span>.</li>
+          <li><strong>Outlook consumer and Yahoo</strong> answer only a clean IP with matching reverse DNS. Their browser-based fallbacks are broken as of September 2026 (Yahoo redesign, Microsoft anti-bot challenge).</li>
+        </ul>
+        <h3>Measuring accuracy</h3>
+        <p>After sending, users paste the addresses that bounced (or arrived) on <strong>Report bounces</strong>. Each report is compared with the result the address got when that user last checked it, and Admin → Platform shows the bounce rate per result. A low bounce rate for <span class="chip safe">safe</span> and a high one for <span class="chip invalid">invalid</span> mean the checks are accurate. Reports cost no checks; reporting an address again replaces its earlier report.</p>
+        <p>Also keep a small test list: 20 to 30 addresses you know exist across Gmail, Outlook, Microsoft 365, Yahoo and some company domains, plus made-up addresses on the same domains. Run it after any engine, IP or configuration change and compare.</p>
+      </section>
+
+      <!-- ================= DISPATCHER ================= -->
+      <div class="part-head"><span class="eyebrow">Dispatcher &amp; queue</span></div>
+
+      <section class="chapter" id="fair-queue" data-group="Dispatcher &amp; queue" data-title="Fair queue and caps" style="border-top:0; margin-top:8px; padding-top:20px">
+        <h2>Fair queue and caps</h2>
+        <p>Whenever a slot is free (3 at once by default), the dispatcher picks the next task in one database query:</p>
+        <ol class="steps">
+          <li>Look at every user with waiting tasks. Tasks held for a later retry (<code>retry_at</code> in the future) don’t count yet.</li>
+          <li>Drop users who are suspended or have reached today’s cap.</li>
+          <li>Single checks and API calls go first (priority 10 before lists at 0).</li>
+          <li>Among the rest, the user served longest ago goes first, so a 10,000-address list can’t block someone who uploads 50 after it.</li>
+          <li>Mark the task running, charge one check to today’s usage in the same transaction, and send it to the engine.</li>
+        </ol>
+        <h3>Pacing</h3>
+        <p>Checking fast gets the server’s IP throttled or blocked by mail providers, and results then turn <span class="chip unknown">unknown</span>. So the dispatcher spaces checks out:</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Limit</th><th>Default</th></tr></thead>
+          <tbody>
+            <tr><td>Overall</td><td>At most one check every 6 seconds (<code>DISPATCHER_MIN_GAP_MS=6000</code>, 10 a minute)</td></tr>
+            <tr><td>Gmail, Googlemail</td><td>One list address every 20 seconds</td></tr>
+            <tr><td>Outlook, Hotmail, Live, MSN</td><td>One list address every 30 seconds</td></tr>
+            <tr><td>Yahoo, Ymail, AOL</td><td>One list address every 30 seconds</td></tr>
+            <tr><td>Yandex, Proton, Fastmail</td><td>One list address every 20 seconds</td></tr>
+            <tr><td>GMX, web.de, mail.com</td><td>One list address every 30 seconds</td></tr>
+            <tr><td>Customer domains on Zoho, IONOS, OVHcloud, Hostinger, GoDaddy, Namecheap, Rackspace, Migadu or Purelymail</td><td>One list address every 15 seconds per provider, shared by all its customer domains</td></tr>
+            <tr><td>Any other domain</td><td>One list address every 15 seconds, per domain</td></tr>
+          </tbody>
+        </table></div>
+        <p>A domain’s provider is found from its MX hosts, so Google Workspace and Microsoft 365 business domains share the Gmail and Outlook paces, and customer domains on a hosting provider share that provider’s pace. While one provider waits its turn, addresses at other domains keep going. Single checks skip the per-provider wait. A 10,000-address list takes at least about 17 hours; one made up mostly of Gmail addresses takes about 2 to 3 days.</p>
+        <h3>Automatic slow-down</h3>
+        <ul class="list">
+          <li>When a provider says “try later”, blocks the IP, stalls, or can’t be connected to, its list addresses rest for 2 minutes, doubling up to 30 minutes on each further refusal.</li>
+          <li>When connections time out at 3 different providers or domains with no mail server answering in between (usually the hosting provider throttling outgoing port 25), all checking pauses for 10 minutes, doubling up to 60. A refused connection, or any number of timeouts at a single domain, only rests that domain: dead domains in a list never pause everyone else.</li>
+          <li>Any real answer from a mail server resets these. Pace state lives in the dispatcher’s memory and starts fresh when it restarts.</li>
+          <li>The dispatcher log says <code>slowing down google for 2 min</code> or <code>pause 600s: mail servers can't be reached</code>.</li>
+        </ul>
+        <h3>Limits</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Limit</th><th>Default</th><th>Set by</th></tr></thead>
+          <tbody>
+            <tr><td>Checks per user per day</td><td class="num">2,000</td><td><code>DEFAULT_DAILY_CAP</code> for new accounts; Admin → Users per person</td></tr>
+            <tr><td>Queued + running per user</td><td class="num">10,000</td><td><code>MAX_PENDING_PER_USER</code></td></tr>
+            <tr><td>Queued + running, whole platform</td><td class="num">100,000</td><td><code>MAX_PENDING_GLOBAL</code></td></tr>
+            <tr><td>Engine speed, whole platform</td><td class="num">10/min, 5,000/day</td><td>Engine throttle settings; shared by all users</td></tr>
+          </tbody>
+        </table></div>
+        <p>The day starts at midnight in <code>APP_TIMEZONE</code> (for example <code>UTC</code>; choose once and never change it). Usage is charged when a check starts and refunded when the engine didn’t actually check (rate-limited, unreachable, or held for a later retry). Real <span class="chip unknown">unknown</span> answers still count.</p>
+      </section>
+
+      <section class="chapter" id="dispatcher-replies" data-group="Dispatcher &amp; queue" data-title="How the dispatcher reacts">
+        <h2>How the dispatcher reacts</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Engine answers</th><th>Dispatcher does</th></tr></thead>
+          <tbody>
+            <tr><td>A result</td><td>Saves it; marks the job done when nothing is left waiting.</td></tr>
+            <tr><td>Unknown after “try again later” (4xx) or a connection timeout</td><td>Puts the task back, refunds the check, holds it 10 then 30 minutes, and slows that provider down. The third answer is saved.</td></tr>
+            <tr><td>“Too many requests per minute”</td><td>Puts the task back, refunds, pauses for the time the engine asked.</td></tr>
+            <tr><td>“Daily limit reached”</td><td>Puts the task back, refunds, pauses up to 15 minutes, tries again.</td></tr>
+            <tr><td>Unreachable, timeout, 401/403/404/408/5xx, malformed result</td><td>Keeps the task queued without using an attempt, pauses dispatch, probes engine health every 30 seconds.</td></tr>
+            <tr><td>Unknown because the server refused our sender address</td><td>Saves it at once without slowing the provider down: the server answered, and waiting won’t change our sender.</td></tr>
+            <tr><td>Other rejected requests</td><td>Refunds and retries up to 3 attempts; then saves unknown with the error.</td></tr>
+          </tbody>
+        </table></div>
+        <ul class="list">
+          <li><strong>Stuck tasks.</strong> Tasks marked running that the dispatcher isn’t working on (after a crash or restart) go back to the queue with their check refunded, at start-up and on each heartbeat after a one-minute grace period.</li>
+          <li><strong>One dispatcher only.</strong> It holds a PostgreSQL advisory lock. A second copy waits and takes over only when the first stops. The lock needs a direct, non-pooled database connection.</li>
+          <li><strong>Cancelled jobs stay cancelled</strong>, including after restarts and recovery.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="heartbeat" data-group="Dispatcher &amp; queue" data-title="Checker online status">
+        <h2>“Checker online” status</h2>
+        <p>The dispatcher writes a heartbeat into the <code>setting</code> table, including whether the engine passed its health and authenticated-API checks. The top bar shows <strong>Checker online</strong> only when the heartbeat is recent <em>and</em> the engine has a recent positive report. Otherwise it shows <strong>Checker offline</strong> and tells people their checks will run when it’s back; Admin → Platform says which part is the problem.</p>
+        <p>The website pings the dispatcher’s private wake endpoint (<code>127.0.0.1:8787</code>, protected by <code>DISPATCHER_TOKEN</code>) when new work arrives, so checks start at once instead of at the next idle poll.</p>
+      </section>
+
+      <!-- ================= SETUP ================= -->
+      <div class="part-head"><span class="eyebrow">Setup</span></div>
+
+      <section class="chapter" id="choose-setup" data-group="Setup" data-title="Choose a setup" style="border-top:0; margin-top:8px; padding-top:20px">
+        <h2>Choose a setup</h2>
+        <p>All setups run the same code. They differ in how the pieces are started and where they live.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Setup</th><th>Best for</th><th>What runs where</th></tr></thead>
+          <tbody>
+            <tr><td><strong><a href="#setup-vps">VPS without Docker: Apache, PM2, Cloudflare</a></strong></td><td>Production behind Cloudflare. The recommended layout.</td><td>Engine, dispatcher and PostgreSQL as systemd services, website under PM2, Apache behind Cloudflare, on one Ubuntu VPS</td></tr>
+            <tr><td><strong><a href="#setup-no-docker">VPS without Docker: Nginx</a></strong></td><td>A new server without Cloudflare, using free Let’s Encrypt certificates</td><td>Everything as systemd services, Nginx with Certbot in front</td></tr>
+            <tr><td><strong><a href="#setup-docker">With Docker</a></strong></td><td>Skipping the Rust toolchain, or a server that already uses Docker</td><td>Engine, PostgreSQL and dispatcher in containers; the website with Node.js (it has no container image)</td></tr>
+            <tr><td><strong><a href="#setup-docker-checker">Docker checker page only</a></strong></td><td>A private single-team checker with no sign-up, users or caps</td><td>Engine’s own Compose stack: engine in worker mode, RabbitMQ, PostgreSQL, a password-protected page</td></tr>
+            <tr><td><strong><a href="#local-dev">Local development</a></strong></td><td>Changing the code</td><td>Website and dispatcher from source; engine and database in Docker</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Every setup needs</h3>
+        <ul class="list">
+          <li><strong>Outbound port 25.</strong> Test on the machine: <code>nc -vz -w 5 gmail-smtp-in.l.google.com 25</code> (Linux) or <code>Test-NetConnection gmail-smtp-in.l.google.com -Port 25</code> (Windows). If it times out, ask the provider to unblock outgoing port 25 for verification (no bulk sending). Without it almost every result is unknown.</li>
+          <li><strong>A clean IP with reverse DNS</strong> pointing to your checker’s name, on IPv4 and IPv6. See <a href="#accuracy">Accuracy and limits</a>.</li>
+          <li><strong>A real sender mailbox</strong> on your domain for <code>FROM_EMAIL</code>. Nothing is sent from it.</li>
+          <li><strong>A Gmail App Password</strong> for sign-up and password-reset emails (Google Account → Security → 2-Step Verification → App passwords).</li>
+          <li><strong>Secrets</strong>, generated fresh for each installation and kept in a password manager:</li>
+        </ul>
+        <div class="codeblock"><pre><code>echo "ENGINE_SECRET=$(openssl rand -hex 32)"
+echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)"
+echo "DISPATCHER_TOKEN=$(openssl rand -hex 24)"
+echo "DB_PASSWORD=$(openssl rand -hex 16)"</code></pre></div>
+      </section>
+
+      <section class="chapter" id="setup-vps" data-group="Setup" data-title="VPS setup: Apache, PM2, Cloudflare">
+        <h2>VPS setup without Docker: Apache, PM2, Cloudflare</h2>
+        <p>The recommended production layout, installed from scratch on one Ubuntu 24.04 VPS. Visitors reach Cloudflare, which forwards to Apache on port 443, which proxies to the Next.js website on <code>127.0.0.1:3000</code>. The dispatcher and engine run as systemd services; the engine listens on <code>127.0.0.1:8788</code>. Allow 1 to 2 hours, mostly for the engine build.</p>
+        <p>Throughout, replace <code>verify.example.com</code> with your site’s name, <code>mx-check.example.com</code> with your engine’s name, <code>DEPLOY_USER</code> with the login account that will own the website and PM2 (for example <code>deploy</code>), and the <code>…_HERE</code> values with the secrets from <a href="#choose-setup">Choose a setup</a>.</p>
+
+        <h3>1. Server, Cloudflare and reverse DNS</h3>
+        <ul class="list">
+          <li>VPS with at least 2 GB of RAM (4 GB recommended), plain Ubuntu 24.04, no control panel.</li>
+          <li>Provider firewall: allow incoming TCP 22, 80 and 443; leave outgoing traffic open.</li>
+          <li><strong>Cloudflare DNS:</strong> an <code>A</code> record (and <code>AAAA</code> if the server has IPv6) for <code>verifier-app</code>, pointing to the server, <strong>proxied</strong> (orange cloud).</li>
+          <li><strong>Cloudflare SSL/TLS:</strong> mode <strong>Full (strict)</strong>. Create an <strong>Origin Certificate</strong> (SSL/TLS → Origin Server) for the hostname and keep the certificate and private key for step 8.</li>
+          <li><strong>A separate name for the engine</strong>, for example <code>mx-check.example.com</code>: an <code>A</code> record (and <code>AAAA</code> for IPv6) pointing to the server, set to <strong>DNS only (grey cloud)</strong>. Mail servers check that the engine’s name and IP point at each other. The website’s proxied name points to Cloudflare, so it can’t be used for this.</li>
+          <li><strong>Reverse DNS (PTR)</strong> at the VPS provider, for IPv4 and IPv6, set to that engine name. Cloudflare can’t set this; only the provider that owns the IP can. Check that <code>dig +short mx-check.example.com</code> and <code>dig +short -x SERVER_IP</code> point at each other.</li>
+          <li>All of this works on Cloudflare’s free plan: proxied DNS, <code>CF-Connecting-IP</code>, Origin Certificates and Full (strict).</li>
+          <li>Sign in as <code>DEPLOY_USER</code> (a normal account with <code>sudo</code>): <code>adduser DEPLOY_USER &amp;&amp; usermod -aG sudo DEPLOY_USER</code>.</li>
+        </ul>
+
+        <h3>2. Prepare the server</h3>
+        <div class="codeblock"><pre><code>sudo apt-get update &amp;&amp; sudo apt-get upgrade -y
+sudo apt-get install -y git curl build-essential pkg-config libssl-dev ufw apache2 dnsutils netcat-openbsd
+sudo timedatectl set-timezone UTC
+nc -vz -w 5 gmail-smtp-in.l.google.com 25        <span class="c"># must succeed; otherwise ask the provider to open outgoing port 25</span>
+
+<span class="c"># Swap, so the engine build doesn't run out of memory</span>
+sudo fallocate -l 4G /swapfile &amp;&amp; sudo chmod 600 /swapfile
+sudo mkswap /swapfile &amp;&amp; sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+<span class="c"># Firewall: allow SSH before enabling</span>
+sudo ufw allow OpenSSH
+sudo ufw allow 'Apache Full'
+sudo ufw --force enable
+
+<span class="c"># Service account for the engine (can't log in)</span>
+sudo useradd --system --create-home --home-dir /opt/verifier --shell /usr/sbin/nologin verifier</code></pre></div>
+
+        <h3>3. PostgreSQL</h3>
+        <div class="codeblock"><pre><code>sudo apt-get install -y postgresql
+sudo systemctl enable --now postgresql
+sudo -u postgres psql &lt;&lt;'SQL'
+CREATE USER verifier WITH PASSWORD 'DB_PASSWORD_HERE';
+CREATE DATABASE verifier OWNER verifier;
+SQL</code></pre></div>
+
+        <h3>4. Engine on port 8788</h3>
+        <div class="codeblock"><pre><code>sudo chown -R verifier:verifier /opt/verifier
+sudo -u verifier -H bash -c 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
+cd /opt/verifier
+sudo -u verifier git clone &lt;engine-repository-url&gt; engine
+sudo -u verifier -H bash -c 'cd /opt/verifier/engine &amp;&amp; SQLX_OFFLINE=true ~/.cargo/bin/cargo build --release --bin reacher_backend'
+
+sudo tee /etc/verifier-engine.env &gt;/dev/null &lt;&lt;'EOF'
+RCH__HTTP_HOST=127.0.0.1
+RCH__HTTP_PORT=8788
+RCH__HEADER_SECRET=ENGINE_SECRET_HERE
+RCH__HELLO_NAME=mx-check.example.com
+RCH__FROM_EMAIL=check@example.com
+RCH__THROTTLE__MAX_REQUESTS_PER_MINUTE=10
+RCH__THROTTLE__MAX_REQUESTS_PER_DAY=5000
+RCH__WORKER__ENABLE=false
+RUST_LOG=reacher=info
+EOF
+sudo chmod 600 /etc/verifier-engine.env
+
+sudo tee /etc/systemd/system/verifier-engine.service &gt;/dev/null &lt;&lt;'EOF'
+[Unit]
+Description=Email Verifier - checker engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=verifier
+WorkingDirectory=/opt/verifier/engine/backend
+EnvironmentFile=/etc/verifier-engine.env
+ExecStart=/opt/verifier/engine/target/release/reacher_backend
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now verifier-engine
+curl -s http://127.0.0.1:8788/health; echo</code></pre></div>
+        <p><code>RCH__FROM_EMAIL</code> must be a real mailbox that receives mail; <code>check@example.com</code> is an example. <code>HELLO_NAME</code> must be the grey-cloud engine name from step 1, matching the PTR, never the proxied website name. The build takes 10 to 30 minutes.</p>
+
+        <h3>5. Node.js and PM2</h3>
+        <div class="codeblock"><pre><code>curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs
+sudo npm install -g pm2
+node -v      <span class="c"># v22.x</span></code></pre></div>
+
+        <h3>6. Website code and settings</h3>
+        <div class="codeblock"><pre><code>sudo mkdir -p /srv/verifier-app
+sudo chown DEPLOY_USER:DEPLOY_USER /srv/verifier-app
+git clone &lt;app-repository-url&gt; /srv/verifier-app
+cd /srv/verifier-app
+
+tee .env &gt;/dev/null &lt;&lt;'EOF'
+DATABASE_URL=postgres://verifier:DB_PASSWORD_HERE@127.0.0.1:5432/verifier
+BETTER_AUTH_SECRET=BETTER_AUTH_SECRET_HERE
+BETTER_AUTH_URL=https://verify.example.com
+AUTH_IP_HEADER=x-real-ip
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=yourgmail@gmail.com
+SMTP_PASS=GMAIL_APP_PASSWORD_HERE
+MAIL_FROM=Email Verifier &lt;yourgmail@gmail.com&gt;
+ADMIN_EMAILS=you@example.com
+DEFAULT_DAILY_CAP=2000
+APP_TIMEZONE=UTC
+MAX_PENDING_PER_USER=10000
+MAX_PENDING_GLOBAL=100000
+DISPATCHER_TOKEN=DISPATCHER_TOKEN_HERE
+DISPATCHER_WAKE_URL=http://127.0.0.1:8787
+DISPATCHER_WAKE_PORT=8787
+ENGINE_URL=http://127.0.0.1:8788
+ENGINE_SECRET=ENGINE_SECRET_HERE
+DISPATCHER_CONCURRENCY=3
+DISPATCHER_IDLE_POLL_MS=3000
+DISPATCHER_HEARTBEAT_MS=60000
+EOF
+chmod 600 .env
+
+npm ci
+DOTENV_PATH=/srv/verifier-app/.env npm run db:migrate
+npm run build</code></pre></div>
+        <p>Next.js reads <code>.env</code> by itself. The dispatcher and the migration runner read <code>.env.local</code> unless <code>DOTENV_PATH</code> points elsewhere, which is why it appears on the migrate command and in the dispatcher unit. For Google sign-in, add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> (callback <code>https://verify.example.com/api/auth/callback/google</code>).</p>
+
+        <h3>7. Start the website and dispatcher</h3>
+        <div class="codeblock"><pre><code><span class="c"># Website under PM2, on loopback only</span>
+cd /srv/verifier-app
+pm2 start npm --name verifier-web -- start -- --hostname 127.0.0.1 --port 3000
+pm2 save
+pm2 startup          <span class="c"># run the sudo command it prints, so PM2 starts on boot</span>
+
+<span class="c"># Dispatcher as a systemd service</span>
+sudo tee /etc/systemd/system/verifier-dispatcher.service &gt;/dev/null &lt;&lt;'EOF'
+[Unit]
+Description=Email Verifier - dispatcher (fair queue)
+After=network-online.target postgresql.service verifier-engine.service
+Wants=network-online.target
+
+[Service]
+User=DEPLOY_USER
+WorkingDirectory=/srv/verifier-app
+Environment=NODE_ENV=production
+Environment=DOTENV_PATH=/srv/verifier-app/.env
+ExecStart=/srv/verifier-app/node_modules/.bin/tsx dispatcher/index.ts
+Restart=always
+RestartSec=5
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now verifier-dispatcher
+
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/login     <span class="c"># 200</span>
+sudo journalctl -u verifier-dispatcher -n 5 --no-pager                     <span class="c"># "engine http://127.0.0.1:8788: answering"</span>
+sudo ss -ltnp | grep -E ':3000|:8787|:8788|:5432'                          <span class="c"># all on 127.0.0.1</span></code></pre></div>
+
+        <h3>8. Apache with the Cloudflare origin certificate</h3>
+        <p>Save the origin certificate and key from step 1, then install the app’s Apache includes. They restore each visitor’s real IP from <code>CF-Connecting-IP</code>, trusting only Cloudflare’s ranges, and forward it as <code>X-Real-IP</code>.</p>
+        <div class="codeblock"><pre><code>sudo install -d -m 755 /etc/ssl/cloudflare
+sudo nano /etc/ssl/cloudflare/verifier-app.pem     <span class="c"># paste the origin certificate</span>
+sudo nano /etc/ssl/cloudflare/verifier-app.key     <span class="c"># paste the private key</span>
+sudo chmod 600 /etc/ssl/cloudflare/verifier-app.key
+
+sudo a2enmod ssl remoteip headers proxy proxy_http
+sudo install -d /etc/apache2/verifier
+sudo install -m 644 /srv/verifier-app/deploy/apache/cloudflare-real-ip.conf /etc/apache2/verifier/
+sudo install -m 644 /srv/verifier-app/deploy/apache/next-proxy.conf /etc/apache2/verifier/
+
+sudo tee /etc/apache2/sites-available/verifier-app.conf &gt;/dev/null &lt;&lt;'EOF'
+&lt;VirtualHost *:80&gt;
+    ServerName verify.example.com
+    Redirect permanent / https://verify.example.com/
+&lt;/VirtualHost&gt;
+
+&lt;VirtualHost *:443&gt;
+    ServerName verify.example.com
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/cloudflare/verifier-app.pem
+    SSLCertificateKeyFile /etc/ssl/cloudflare/verifier-app.key
+    Include /etc/apache2/verifier/cloudflare-real-ip.conf
+    Include /etc/apache2/verifier/next-proxy.conf
+&lt;/VirtualHost&gt;
+EOF
+sudo a2ensite verifier-app
+sudo a2dissite 000-default
+sudo apache2ctl configtest &amp;&amp; sudo systemctl reload apache2</code></pre></div>
+        <ul class="list">
+          <li>Reload only after <code>Syntax OK</code>. If the server hosts other sites, keep their virtual hosts and skip <code>a2dissite</code>.</li>
+          <li><code>next-proxy.conf</code> names <code>verify.example.com</code> in its <code>X-Forwarded-Host</code> line; edit it for another hostname.</li>
+          <li>Review the trusted ranges in <code>cloudflare-real-ip.conf</code> against Cloudflare’s published IPv4 and IPv6 ranges when updating. Never enable <code>RemoteIPHeader</code> without that list.</li>
+        </ul>
+
+        <h3>9. First login, owner account and checks</h3>
+        <ol class="steps">
+          <li>Open <code>https://verify.example.com/signup</code>, sign up with the address in <code>ADMIN_EMAILS</code>, and confirm it from the email.</li>
+          <li>Make that account the protected Super Admin:
+            <div class="codeblock" style="margin-top:8px"><pre><code>cd /srv/verifier-app
+sudo systemctl stop verifier-dispatcher
+pm2 stop verifier-web
+node --import tsx scripts/bootstrap-super-admin.ts you@example.com
+pm2 restart verifier-web --update-env
+sudo systemctl start verifier-dispatcher
+pm2 save
+node --import tsx scripts/diagnose-deployment.ts</code></pre></div></li>
+          <li>The top bar shows <strong>Checker online</strong>; a single check of <code>someone-made-up-12345@gmail.com</code> returns <span class="chip invalid">invalid</span>.</li>
+          <li>Confirm visitor IPs: log in once on Wi-Fi and once on mobile data, and check that new website logs show no “shared IP bucket” warning.</li>
+          <li>Set up <a href="#backups">backups</a> and check the IP’s reputation (<a href="#commands">Everyday commands</a>).</li>
+        </ol>
+      </section>
+
+      <section class="chapter" id="setup-no-docker" data-group="Setup" data-title="VPS setup: Nginx">
+        <h2>VPS setup without Docker: Nginx</h2>
+        <p>An alternative fresh install with Nginx, Let’s Encrypt and systemd for every part. Use it on a server that isn’t behind Cloudflare. Allow 1 to 2 hours, mostly for the engine build.</p>
+        <p>Replace <code>verify.example.com</code> with your site’s name and the <code>…_HERE</code> values with your secrets throughout.</p>
+
+        <h3>1. Server and DNS</h3>
+        <ul class="list">
+          <li>At least 2 GB of RAM (4 GB recommended), plain Ubuntu 24.04 with no control panel. Compiling the engine fails on 1 GB.</li>
+          <li>Provider firewall: allow incoming TCP 22, 80 and 443; don’t restrict outgoing traffic.</li>
+          <li>DNS: an <code>A</code> record for <code>verify.example.com</code> pointing to the server.</li>
+          <li>Reverse DNS (PTR) for the server’s IPv4 and IPv6 set to <code>verify.example.com</code>. Check with <code>dig -x SERVER_IP +short</code>.</li>
+        </ul>
+
+        <h3>2. Prepare the server</h3>
+        <div class="codeblock"><pre><code>sudo apt-get update &amp;&amp; sudo apt-get upgrade -y
+sudo apt-get install -y git curl build-essential pkg-config libssl-dev ufw nginx dnsutils netcat-openbsd
+sudo timedatectl set-timezone UTC
+nc -vz -w 5 gmail-smtp-in.l.google.com 25        <span class="c"># must succeed</span>
+
+<span class="c"># Swap, so the engine build doesn't run out of memory</span>
+sudo fallocate -l 4G /swapfile &amp;&amp; sudo chmod 600 /swapfile
+sudo mkswap /swapfile &amp;&amp; sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+<span class="c"># Firewall: allow SSH before enabling, or you lock yourself out</span>
+sudo ufw allow OpenSSH
+sudo ufw allow 'Nginx Full'
+sudo ufw --force enable
+
+<span class="c"># Service account that runs the apps and can't log in</span>
+sudo useradd --system --create-home --home-dir /opt/verifier --shell /usr/sbin/nologin verifier</code></pre></div>
+
+        <h3>3. PostgreSQL</h3>
+        <div class="codeblock"><pre><code>sudo apt-get install -y postgresql
+sudo systemctl enable --now postgresql
+sudo -u postgres psql &lt;&lt;'SQL'
+CREATE USER verifier WITH PASSWORD 'DB_PASSWORD_HERE';
+CREATE DATABASE verifier OWNER verifier;
+SQL</code></pre></div>
+        <p>It listens only on the server itself by default. Never open port 5432.</p>
+
+        <h3>4. Build the engine</h3>
+        <div class="codeblock"><pre><code>sudo chown -R verifier:verifier /opt/verifier
+sudo -u verifier -H bash -c 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
+cd /opt/verifier
+sudo -u verifier git clone &lt;engine-repository-url&gt; engine
+sudo -u verifier -H bash -c 'cd /opt/verifier/engine &amp;&amp; SQLX_OFFLINE=true ~/.cargo/bin/cargo build --release --bin reacher_backend'</code></pre></div>
+        <p>This takes 10 to 30 minutes. “signal 9” means it ran out of memory; check the swap.</p>
+
+        <h3>5. Engine settings and service</h3>
+        <div class="codeblock"><pre><code>sudo tee /etc/verifier-engine.env &gt;/dev/null &lt;&lt;'EOF'
+RCH__HTTP_HOST=127.0.0.1
+RCH__HTTP_PORT=8080
+RCH__HEADER_SECRET=ENGINE_SECRET_HERE
+RCH__HELLO_NAME=verify.example.com
+RCH__FROM_EMAIL=check@yourcompany.com
+RCH__THROTTLE__MAX_REQUESTS_PER_MINUTE=10
+RCH__THROTTLE__MAX_REQUESTS_PER_DAY=5000
+RCH__WORKER__ENABLE=false
+RUST_LOG=reacher=info
+EOF
+sudo chmod 600 /etc/verifier-engine.env
+
+sudo tee /etc/systemd/system/verifier-engine.service &gt;/dev/null &lt;&lt;'EOF'
+[Unit]
+Description=Email Verifier - checker engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=verifier
+WorkingDirectory=/opt/verifier/engine/backend
+EnvironmentFile=/etc/verifier-engine.env
+ExecStart=/opt/verifier/engine/target/release/reacher_backend
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now verifier-engine
+curl -s http://127.0.0.1:8080/health; echo</code></pre></div>
+        <p><code>WorkingDirectory</code> must be <code>engine/backend</code>: the engine reads <code>backend_config.toml</code> from there. Test a check with the command in <a href="#commands">Everyday commands</a> (use port 8080 here); a made-up Gmail address should return invalid.</p>
+
+        <h3>6. Website and dispatcher</h3>
+        <div class="codeblock"><pre><code>curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs
+cd /opt/verifier
+sudo -u verifier git clone &lt;app-repository-url&gt; app</code></pre></div>
+        <p>Create <code>/opt/verifier/app/.env.local</code>, shared by the website and the dispatcher:</p>
+        <div class="codeblock"><pre><code>sudo -u verifier tee /opt/verifier/app/.env.local &gt;/dev/null &lt;&lt;'EOF'
+DATABASE_URL=postgres://verifier:DB_PASSWORD_HERE@127.0.0.1:5432/verifier
+BETTER_AUTH_SECRET=BETTER_AUTH_SECRET_HERE
+BETTER_AUTH_URL=https://verify.example.com
+AUTH_IP_HEADER=x-real-ip
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=yourgmail@gmail.com
+SMTP_PASS=GMAIL_APP_PASSWORD_HERE
+MAIL_FROM=Email Verifier &lt;yourgmail@gmail.com&gt;
+ADMIN_EMAILS=you@example.com
+DEFAULT_DAILY_CAP=2000
+APP_TIMEZONE=UTC
+MAX_PENDING_PER_USER=10000
+MAX_PENDING_GLOBAL=100000
+DISPATCHER_TOKEN=DISPATCHER_TOKEN_HERE
+DISPATCHER_WAKE_URL=http://127.0.0.1:8787
+ENGINE_URL=http://127.0.0.1:8080
+ENGINE_SECRET=ENGINE_SECRET_HERE
+DISPATCHER_CONCURRENCY=3
+DISPATCHER_IDLE_POLL_MS=3000
+DISPATCHER_HEARTBEAT_MS=60000
+DISPATCHER_WAKE_PORT=8787
+EOF
+sudo chmod 600 /opt/verifier/app/.env.local
+
+cd /opt/verifier/app
+sudo -u verifier npm ci
+sudo -u verifier npm run db:migrate
+sudo -u verifier npm run build</code></pre></div>
+        <p>Then the two services:</p>
+        <div class="codeblock"><pre><code>sudo tee /etc/systemd/system/verifier-web.service &gt;/dev/null &lt;&lt;'EOF'
+[Unit]
+Description=Email Verifier - website
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=verifier
+WorkingDirectory=/opt/verifier/app
+Environment=NODE_ENV=production
+ExecStart=/opt/verifier/app/node_modules/.bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo tee /etc/systemd/system/verifier-dispatcher.service &gt;/dev/null &lt;&lt;'EOF'
+[Unit]
+Description=Email Verifier - dispatcher (fair queue)
+After=network-online.target postgresql.service verifier-engine.service
+Wants=network-online.target
+
+[Service]
+User=verifier
+WorkingDirectory=/opt/verifier/app
+Environment=NODE_ENV=production
+ExecStart=/opt/verifier/app/node_modules/.bin/tsx dispatcher/index.ts
+Restart=always
+RestartSec=5
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now verifier-web verifier-dispatcher
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/login     <span class="c"># 200</span></code></pre></div>
+
+        <h3>7. HTTPS with Nginx</h3>
+        <div class="codeblock"><pre><code>sudo tee /etc/nginx/sites-available/verifier &gt;/dev/null &lt;&lt;'EOF'
+server {
+    listen 80;
+    server_name verify.example.com;
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+}
+EOF
+sudo ln -sf /etc/nginx/sites-available/verifier /etc/nginx/sites-enabled/verifier
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+sudo apt-get install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d verify.example.com -m you@example.com --agree-tos --redirect -n</code></pre></div>
+
+        <h3>8. First login and owner account</h3>
+        <ol class="steps">
+          <li>Open <code>https://verify.example.com/signup</code>, sign up with the address in <code>ADMIN_EMAILS</code>, and confirm it from the email.</li>
+          <li>Make that account the protected Super Admin:
+            <div class="codeblock" style="margin-top:8px"><pre><code>sudo systemctl stop verifier-dispatcher verifier-web
+cd /opt/verifier/app
+sudo -u verifier node --import tsx scripts/bootstrap-super-admin.ts you@example.com
+sudo systemctl start verifier-web verifier-dispatcher
+sudo -u verifier node --import tsx scripts/diagnose-deployment.ts</code></pre></div></li>
+          <li>The top bar shows <strong>Checker online</strong>. A single check of <code>someone-made-up-12345@gmail.com</code> returns <span class="chip invalid">invalid</span>, and a short bulk list fills in.</li>
+          <li>Set up <a href="#backups">backups</a> the same day.</li>
+        </ol>
+
+      </section>
+
+      <section class="chapter" id="setup-docker" data-group="Setup" data-title="Setup with Docker">
+        <h2>Setup with Docker</h2>
+        <p>The engine, PostgreSQL and dispatcher run as containers on one private network. The engine image includes the compiled binary, so no Rust toolchain is needed. The website has no container image; run it with Node.js and PM2 as in steps 5 to 7 of the <a href="#setup-vps">Apache, PM2, Cloudflare setup</a>, or on Vercel. Needs Docker, Node.js 22 and Git.</p>
+
+        <h3>1. Network and database</h3>
+        <div class="codeblock"><pre><code>docker network create verifier
+docker run -d --name verifier-db --network verifier --restart unless-stopped \
+  -p 127.0.0.1:5433:5432 \
+  -e POSTGRES_USER=verifier -e POSTGRES_PASSWORD=DB_PASSWORD_HERE -e POSTGRES_DB=verifier \
+  -v verifier-db-data:/var/lib/postgresql/data \
+  postgres:16-alpine</code></pre></div>
+        <p>Port 5433 is published on <code>127.0.0.1</code> only, for migrations and the website. The data lives in the <code>verifier-db-data</code> volume.</p>
+
+        <h3>2. Engine</h3>
+        <div class="codeblock"><pre><code>git clone &lt;engine-repository-url&gt; engine
+cd engine
+docker build -f backend/Dockerfile -t reacher-backend:local .
+
+cat &gt; engine.env &lt;&lt;'EOF'
+RCH__HEADER_SECRET=ENGINE_SECRET_HERE
+RCH__HELLO_NAME=verify.example.com
+RCH__FROM_EMAIL=check@yourcompany.com
+RCH__SMTP_TIMEOUT=45
+RCH__THROTTLE__MAX_REQUESTS_PER_MINUTE=10
+RCH__THROTTLE__MAX_REQUESTS_PER_DAY=5000
+RCH__WORKER__ENABLE=false
+EOF
+chmod 600 engine.env
+
+docker run -d --name verifier-engine --network verifier --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 --env-file engine.env reacher-backend:local
+curl -s http://127.0.0.1:8080/health; echo</code></pre></div>
+        <p>The image listens on <code>0.0.0.0:8080</code> inside the container; publishing on <code>127.0.0.1</code> keeps it private to the machine. Keep <code>engine.env</code> out of Git.</p>
+
+        <h3>3. Website database tables</h3>
+        <div class="codeblock"><pre><code>git clone &lt;app-repository-url&gt; app
+cd app
+cp .env.example .env.local        <span class="c"># fill in, as in step 6 of the Apache, PM2, Cloudflare setup, with:</span>
+<span class="c">#   DATABASE_URL=postgres://verifier:DB_PASSWORD_HERE@127.0.0.1:5433/verifier</span>
+<span class="c">#   DISPATCHER_WAKE_URL=http://127.0.0.1:8787</span>
+npm ci
+npm run db:migrate
+npm run build</code></pre></div>
+
+        <h3>4. Dispatcher</h3>
+        <p>Build from the app checkout, and give it its own settings file. Inside the network it reaches the database and engine by container name.</p>
+        <div class="codeblock"><pre><code>docker build -f dispatcher/Dockerfile -t verifier-dispatcher:local .
+
+cat &gt; dispatcher/.env &lt;&lt;'EOF'
+DATABASE_URL=postgres://verifier:DB_PASSWORD_HERE@verifier-db:5432/verifier
+ENGINE_URL=http://verifier-engine:8080
+ENGINE_SECRET=ENGINE_SECRET_HERE
+DISPATCHER_TOKEN=DISPATCHER_TOKEN_HERE
+APP_TIMEZONE=UTC
+DISPATCHER_CONCURRENCY=3
+DISPATCHER_IDLE_POLL_MS=3000
+DISPATCHER_HEARTBEAT_MS=60000
+EOF
+chmod 600 dispatcher/.env
+
+docker run -d --name verifier-dispatcher --network verifier --restart unless-stopped \
+  -p 127.0.0.1:8787:8787 --env-file dispatcher/.env verifier-dispatcher:local
+docker logs verifier-dispatcher      <span class="c"># expect "engine http://verifier-engine:8080: answering"</span></code></pre></div>
+
+        <h3>5. Website</h3>
+        <p>Run it with PM2 (or a systemd unit), then put HTTPS in front: Apache behind Cloudflare (<a href="#setup-vps">step 8</a>) or Nginx with Certbot (<a href="#setup-no-docker">step 7</a>).</p>
+        <div class="codeblock"><pre><code>sudo npm install -g pm2
+pm2 start npm --name verifier-web -- start -- --hostname 127.0.0.1 --port 3000
+pm2 save &amp;&amp; pm2 startup</code></pre></div>
+        <p>Then sign up, bootstrap the Super Admin with the website and dispatcher stopped (<code>pm2 stop verifier-web</code>, <code>docker stop verifier-dispatcher</code>), and start both again.</p>
+
+        <h3>Updating with Docker</h3>
+        <div class="codeblock"><pre><code><span class="c"># Engine</span>
+cd engine &amp;&amp; git pull
+docker build -f backend/Dockerfile -t reacher-backend:local .
+docker rm -f verifier-engine
+docker run -d --name verifier-engine --network verifier --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 --env-file engine.env reacher-backend:local
+
+<span class="c"># Website and dispatcher</span>
+cd app &amp;&amp; git pull
+docker stop verifier-dispatcher
+npm ci &amp;&amp; npm run db:migrate &amp;&amp; npm run build
+pm2 restart verifier-web --update-env
+docker build -f dispatcher/Dockerfile -t verifier-dispatcher:local .
+docker rm -f verifier-dispatcher
+docker run -d --name verifier-dispatcher --network verifier --restart unless-stopped \
+  -p 127.0.0.1:8787:8787 --env-file dispatcher/.env verifier-dispatcher:local</code></pre></div>
+        <p>Back up the database first: <code>docker exec verifier-db pg_dump -U verifier -Fc verifier &gt; verifier-$(date +%F).dump</code>.</p>
+
+        <h3>Variant: website on Vercel, checker on a PC</h3>
+        <p>A free option: the website on Vercel, the database on Neon, and the engine and dispatcher in Docker on a PC with port 25. The dispatcher uses Neon’s <strong>direct</strong> connection string, polls rarely when idle so Neon can sleep (<code>DISPATCHER_IDLE_POLL_MS=900000</code>), and publishes a Cloudflare quick-tunnel wake address:</p>
+        <div class="codeblock"><pre><code>docker run -d --name verifier-tunnel --network verifier --restart unless-stopped \
+  cloudflare/cloudflared:latest tunnel --no-autoupdate --metrics 0.0.0.0:2000 \
+  --url http://verifier-dispatcher:8787
+<span class="c"># and in dispatcher/.env: CLOUDFLARED_METRICS_URL=http://verifier-tunnel:2000</span></code></pre></div>
+        <p>Don’t set <code>DISPATCHER_WAKE_URL</code> on Vercel in this variant: the website reads the wake address from the database. A home IP makes many results unknown (see <a href="#accuracy">Accuracy and limits</a>).</p>
+      </section>
+
+      <section class="chapter" id="setup-docker-checker" data-group="Setup" data-title="Docker checker page only">
+        <h2>Docker checker page only</h2>
+        <p>The engine repository’s <code>deploy/</code> folder runs a separate, simpler product: one password-protected “Email Checker” page for a single team, with single checks and bulk runs. There is no sign-up, user accounts, caps or dispatcher. The engine runs in its own worker mode with RabbitMQ and PostgreSQL.</p>
+        <div class="codeblock"><pre><code>cd engine/deploy
+cp .env.example .env
+<span class="c"># set REACHER_SECRET (openssl rand -hex 32), QUEUE_PASSWORD and DB_PASSWORD (openssl rand -hex 24 each)</span>
+docker run --rm httpd:alpine htpasswd -nbB admin 'choose-a-strong-password' &gt; htpasswd
+docker compose up -d --build</code></pre></div>
+        <ul class="list">
+          <li>The page is at <code>http://127.0.0.1:8090</code> and asks for the login. Put HTTPS in front before exposing it; basic-auth passwords travel with every request.</li>
+          <li>Quick public link: <code>docker compose --profile tunnel up -d</code>, then <code>docker compose logs tunnel | grep trycloudflare.com</code>. The link changes on restart.</li>
+          <li>Rate limits: <code>MAX_PER_MINUTE</code> and <code>MAX_PER_DAY</code> in <code>.env</code>. Update with <code>docker compose up -d --build</code>; logs with <code>docker compose logs -f backend</code>.</li>
+          <li><code>docker compose down -v</code> deletes stored bulk results.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="local-dev" data-group="Setup" data-title="Local development">
+        <h2>Local development</h2>
+        <p>Needs Node.js 22+, Docker, and the engine running in Docker as in step 2 of <a href="#setup-docker">Setup with Docker</a>.</p>
+        <div class="codeblock"><pre><code>cd verifier-app
+cp .env.example .env.local        <span class="c"># fill in; DATABASE_URL points at the dev database below</span>
+docker run -d --name verifier-devdb -p 127.0.0.1:5433:5432 \
+  -e POSTGRES_USER=verifier -e POSTGRES_PASSWORD=DEV_PASSWORD -e POSTGRES_DB=verifier \
+  postgres:16-alpine
+npm install
+npm run db:migrate
+npm run dev                       <span class="c"># website on http://localhost:3000</span>
+npm run dispatcher                <span class="c"># second terminal; needs ENGINE_URL and ENGINE_SECRET</span></code></pre></div>
+        <ul class="list">
+          <li>Without <code>SMTP_PASS</code>, confirmation and reset links are printed in the dev terminal.</li>
+          <li><code>npm test</code> runs the regression tests. Set <code>TEST_DATABASE_URL</code> to a PostgreSQL admin connection to include the database tests; they create and drop their own temporary database.</li>
+          <li>Engine tests: <code>cargo test -p check-if-email-exists --lib</code> in the engine repository.</li>
+        </ul>
+      </section>
+
+      <!-- ================= OPERATIONS ================= -->
+      <div class="part-head"><span class="eyebrow">Operations</span></div>
+
+      <section class="chapter" id="production" data-group="Operations" data-title="Production layout" style="border-top:0; margin-top:8px; padding-top:20px">
+        <h2>Production layout</h2>
+        <p>The recommended layout runs on one VPS, without Docker.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Part</th><th>Where</th><th>Managed by</th></tr></thead>
+          <tbody>
+            <tr><td>Website</td><td><code>/srv/verifier-app</code>, <code>127.0.0.1:3000</code></td><td>PM2, <code>verifier-web</code></td></tr>
+            <tr><td>Dispatcher</td><td>Same checkout, <code>dispatcher/index.ts</code></td><td>systemd, normally <code>verifier-dispatcher</code></td></tr>
+            <tr><td>Engine</td><td>Its own checkout; binary <code>target/release/reacher_backend</code>, <code>127.0.0.1:8788</code></td><td>systemd</td></tr>
+            <tr><td>Database</td><td>PostgreSQL, local only</td><td>systemd</td></tr>
+            <tr><td>Front door</td><td>Apache :443 behind Cloudflare (Full strict TLS)</td><td>systemd</td></tr>
+          </tbody>
+        </table></div>
+        <p>Find the real unit names and the engine checkout:</p>
+        <div class="codeblock"><pre><code>systemctl list-units --type=service --all | grep -i -E 'verifier|reacher|engine'
+sudo systemctl cat &lt;engine unit&gt; | grep -E 'WorkingDirectory|ExecStart|EnvironmentFile'
+pm2 describe verifier-web</code></pre></div>
+        <ul class="list">
+          <li>Only ports 22, 80 and 443 are open to the internet. The website, dispatcher, engine and database listen on <code>127.0.0.1</code>. An exposed Next.js port would let clients bypass Apache’s client-IP header.</li>
+          <li>Apache restores each visitor’s IP from <code>CF-Connecting-IP</code>, trusting only Cloudflare’s ranges, and passes it as <code>X-Real-IP</code> (<code>AUTH_IP_HEADER=x-real-ip</code>). Login rate limits depend on it.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="configuration" data-group="Operations" data-title="Configuration">
+        <h2>Configuration</h2>
+        <h3>Engine environment</h3>
+        <p>Set in the engine unit’s <code>EnvironmentFile</code> (the guide uses <code>/etc/verifier-engine.env</code>, mode 600). Defaults live in <code>backend/backend_config.toml</code>, which the engine reads from its working directory.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Variable</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>RCH__HTTP_HOST</code> / <code>RCH__HTTP_PORT</code></td><td><code>127.0.0.1</code> and the private port (8788 in production)</td></tr>
+            <tr><td><code>RCH__HEADER_SECRET</code></td><td>Shared secret; must equal the dispatcher’s <code>ENGINE_SECRET</code></td></tr>
+            <tr><td><code>RCH__HELLO_NAME</code></td><td>Name used in <code>EHLO</code>; must match the server’s reverse DNS</td></tr>
+            <tr><td><code>RCH__FROM_EMAIL</code></td><td>Sender in <code>MAIL FROM</code>; a real mailbox on your domain. No email is sent from it.</td></tr>
+            <tr><td><code>RCH__SMTP_TIMEOUT</code></td><td>Seconds per SMTP attempt (45). The TCP connect inside it is limited to 10 s.</td></tr>
+            <tr><td><code>RCH__THROTTLE__MAX_REQUESTS_PER_MINUTE</code> / <code>…_PER_DAY</code></td><td>Platform-wide speed limits that protect the IP’s reputation</td></tr>
+            <tr><td><code>RCH__WORKER__ENABLE</code></td><td><code>false</code>: the dispatcher does the queueing</td></tr>
+            <tr><td><code>RUST_LOG</code></td><td><code>reacher=info</code></td></tr>
+          </tbody>
+        </table></div>
+        <h3>Website and dispatcher environment</h3>
+        <p>One file for both, in the app checkout (<code>.env</code> in production; the dispatcher and migration runner need <code>DOTENV_PATH</code> pointing at it, since they read <code>.env.local</code> by default).</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Variable</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>DATABASE_URL</code></td><td>PostgreSQL connection; the dispatcher needs a direct (non-pooled) one</td></tr>
+            <tr><td><code>BETTER_AUTH_SECRET</code></td><td>Signs login sessions. Changing it logs everyone out.</td></tr>
+            <tr><td><code>BETTER_AUTH_URL</code></td><td>Exactly <code>https://verify.example.com</code>, no trailing slash</td></tr>
+            <tr><td><code>AUTH_IP_HEADER</code></td><td><code>x-real-ip</code> behind Apache</td></tr>
+            <tr><td><code>GOOGLE_CLIENT_ID</code> / <code>GOOGLE_CLIENT_SECRET</code></td><td>Optional Google sign-in; both needed, or the buttons stay hidden</td></tr>
+            <tr><td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>, <code>MAIL_FROM</code></td><td>Gmail App Password account for sign-up and reset emails</td></tr>
+            <tr><td><code>ADMIN_EMAILS</code></td><td>Become regular Admins at sign-up</td></tr>
+            <tr><td><code>DEFAULT_DAILY_CAP</code>, <code>APP_TIMEZONE</code></td><td>Fair use and when a day starts</td></tr>
+            <tr><td><code>MAX_PENDING_PER_USER</code>, <code>MAX_PENDING_GLOBAL</code></td><td>Queue limits</td></tr>
+            <tr><td><code>DISPATCHER_TOKEN</code>, <code>DISPATCHER_WAKE_URL</code></td><td>Website-to-dispatcher wake call</td></tr>
+            <tr><td><code>ENGINE_URL</code>, <code>ENGINE_SECRET</code></td><td><code>http://127.0.0.1:8788</code> and the engine’s secret</td></tr>
+            <tr><td><code>DISPATCHER_CONCURRENCY</code>, <code>DISPATCHER_IDLE_POLL_MS</code>, <code>DISPATCHER_HEARTBEAT_MS</code></td><td>Parallel checks (3), idle polling and heartbeat intervals</td></tr>
+            <tr><td><code>GOOGLE_PICKER_API_KEY</code>, <code>GOOGLE_PROJECT_NUMBER</code></td><td>Optional Google Sheets import and write-back; also needs the Google sign-in values</td></tr>
+            <tr><td><code>DISPATCHER_MIN_GAP_MS</code></td><td>Least time between two check starts (6000 = 10 a minute). Per-provider paces are set in <code>dispatcher/index.ts</code>.</td></tr>
+          </tbody>
+        </table></div>
+        <div class="note warn"><span class="note-label">Secrets</span><p>Keep <code>ENGINE_SECRET</code>, <code>BETTER_AUTH_SECRET</code>, <code>DISPATCHER_TOKEN</code>, the database password and the Gmail App Password out of Git, chat and email. Don’t share raw <code>pm2 env</code> or <code>.env</code> output.</p></div>
+      </section>
+
+      <section class="chapter" id="deploying" data-group="Operations" data-title="Deploying updates">
+        <h2>Deploying updates</h2>
+        <p>Changes reach the server through Git: push to your repository, then pull and build on the server. Back up the database first (see <a href="#backups">Backups</a>).</p>
+        <h3>Engine</h3>
+        <p>From the engine checkout, as the account that owns it. Stop if any command fails.</p>
+        <div class="codeblock"><pre><code>git pull
+cargo test -p check-if-email-exists --lib --locked -- smtp::
+SQLX_OFFLINE=true cargo build --release --bin reacher_backend --locked
+sudo systemctl restart &lt;engine unit&gt;</code></pre></div>
+        <p>The build takes 10 to 30 minutes and needs about 2 GB of memory plus swap. Restarting the engine resets its in-memory daily counter, so avoid restarting it many times a day. Engine updates need no website rebuild.</p>
+        <h3>Website and dispatcher</h3>
+        <p>Stop the dispatcher before migrating: the migration runner refuses to run while a dispatcher holds the lock, and a new dispatcher may need the new columns.</p>
+        <div class="codeblock"><pre><code>cd /srv/verifier-app
+sudo systemctl stop verifier-dispatcher
+pm2 stop verifier-web
+git pull
+npm ci
+DOTENV_PATH=/srv/verifier-app/.env npm run db:migrate
+npm run build
+pm2 restart verifier-web --update-env
+sudo systemctl start verifier-dispatcher
+pm2 save
+node --import tsx scripts/diagnose-deployment.ts</code></pre></div>
+        <p>When only the dispatcher changed, skip the <code>pm2</code> and <code>build</code> lines.</p>
+        <div class="note warn"><span class="note-label">Migrate first, always</span><p>Run <code>db:migrate</code> before building or restarting the website. The website reads every column of the tables it lists, so new code on an unmigrated database fails on those pages with PostgreSQL <code>errorMissingColumn</code>. The browser shows only an error digest number; the real message is in <code>pm2 logs verifier-web --err</code>. To recover, stop the dispatcher, run the migration, and restart the website.</p></div>
+        <h3>After a schema change</h3>
+        <p>In development: edit <code>src/db/*-schema.ts</code>, run <code>npm run db:generate</code>, and commit the new file in <code>drizzle/</code>. Always migrate with <code>npm run db:migrate</code> (not <code>drizzle-kit migrate</code>), with the same <code>APP_TIMEZONE</code> as the app.</p>
+        <h3>Upgrading an older installation</h3>
+        <p>Installations from before the accuracy update gain these when they update. The engine and app can go out in either order, but within the app the migration comes first:</p>
+        <ul class="list">
+          <li>Engine: status codes before wording, Microsoft 365 <code>5.4.1</code> recognized, backup MX hosts, 10-second connect limit, <code>mx_host</code> on each probe.</li>
+          <li>Dispatcher and website: “try again later” retries after 10 and 30 minutes; migration <code>0006_task_retry_at</code>, which must run before the new website or dispatcher starts.</li>
+        </ul>
+        <p>To confirm: <code>journalctl -u verifier-dispatcher | grep 'try later'</code> lists deferred addresses; fresh raw results show <code>mx_host</code>; a made-up address at an edge-blocking Microsoft 365 domain returns <span class="chip invalid">invalid</span>. Saved results don’t change; recheck old unknown rows.</p>
+      </section>
+
+      <section class="chapter" id="commands" data-group="Operations" data-title="Everyday commands">
+        <h2>Everyday commands</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Task</th><th>Command</th></tr></thead>
+          <tbody>
+            <tr><td>Status of the services</td><td class="wrap"><code>sudo systemctl status verifier-dispatcher &lt;engine unit&gt; --no-pager</code> and <code>pm2 status</code></td></tr>
+            <tr><td>Live dispatcher log</td><td><code>sudo journalctl -u verifier-dispatcher -f</code></td></tr>
+            <tr><td>Live engine log</td><td><code>sudo journalctl -u &lt;engine unit&gt; -f</code></td></tr>
+            <tr><td>Website log</td><td><code>pm2 logs verifier-web --lines 50 --nostream</code></td></tr>
+            <tr><td>Engine health</td><td><code>curl -s http://127.0.0.1:8788/health</code></td></tr>
+            <tr><td>Site answers</td><td class="wrap"><code>curl -o /dev/null -w '%{http_code}\n' https://verify.example.com/login</code> (expect 200)</td></tr>
+            <tr><td>Change the platform speed limit</td><td>Edit the engine env file, then restart the engine</td></tr>
+            <tr><td>Change a user’s cap, suspend a user</td><td>Admin → Users on the website</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Test the engine directly</h3>
+        <div class="codeblock"><pre><code>curl -s -X POST http://127.0.0.1:8788/v1/check_email \
+  -H "x-reacher-secret: $ENGINE_SECRET" -H "content-type: application/json" \
+  -d '{"to_email":"someone-made-up-12345@gmail.com"}' | grep -o '"is_reachable":"[a-z]*"'</code></pre></div>
+        <p>Expect <code>"is_reachable":"invalid"</code> within a few seconds. If it says unknown, drop the <code>grep</code>: <code>IpBlacklisted</code> means a blocklist, <code>NeedsRDNS</code> means reverse DNS, a timeout suggests port 25 is blocked.</p>
+        <h3>Check the IP’s reputation</h3>
+        <div class="codeblock"><pre><code>IP=YOUR_SERVER_IP
+dig +short -x $IP
+REV=$(echo $IP | awk -F. '{print $4"."$3"."$2"."$1}')
+for bl in zen.spamhaus.org b.barracudacentral.org bl.spamcop.net; do
+  echo "$bl: $(dig +short $REV.$bl)"
+done</code></pre></div>
+        <p>Empty answers are good. Public resolvers often get no answer from Spamhaus, so also use the Spamhaus lookup page.</p>
+      </section>
+
+      <section class="chapter" id="backups" data-group="Operations" data-title="Backups">
+        <h2>Backups</h2>
+        <p>The database is the only copy of accounts and results. Dump it nightly, keep two weeks, and copy dumps off the server from time to time. Also enable the hosting provider’s snapshots.</p>
+        <div class="codeblock"><pre><code><span class="c"># /etc/cron.d/verifier-backup (adjust the database name)</span>
+30 2 * * * postgres pg_dump -Fc verifier &gt; /var/backups/verifier/verifier-$(date +\%F).dump &amp;&amp; find /var/backups/verifier -name '*.dump' -mtime +14 -delete</code></pre></div>
+        <p>Restore: <code>sudo -u postgres pg_restore -d verifier --clean FILE.dump</code></p>
+      </section>
+
+      <section class="chapter" id="diagnostics" data-group="Operations" data-title="Diagnostics">
+        <h2>Diagnostics</h2>
+        <h3>Deployment diagnostic</h3>
+        <div class="codeblock"><pre><code>node --import tsx scripts/diagnose-deployment.ts</code></pre></div>
+        <p>Read-only. Reports the build ID, source fingerprints, applied migrations, the pending-work index, Super Admin protection, queue counts and the latest dispatcher heartbeat. It prints no addresses, passwords or connection strings. Expect every migration applied, <code>cancelled_job_queued: 0</code>, <code>engine_ok: true</code> and <code>"superAdminGuard": {"initialized": true}</code>. It exits with an error when something is wrong.</p>
+        <h3>Login diagnostic</h3>
+        <div class="codeblock"><pre><code>node --import tsx scripts/diagnose-auth.ts person@example.com</code></pre></div>
+        <p>Read-only account check for “login fails after a password reset”. Run it with the same account and environment as the website.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Output</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>matchingUsers: 0</code></td><td>The address isn’t in this database. Check the address and which database the site uses.</td></tr>
+            <tr><td><code>password_accounts: 0</code></td><td>No password account (for example, a Google-only user).</td></tr>
+            <tr><td><code>valid_password_accounts: 0</code> with password rows</td><td>Password rows aren’t linked to the user’s id.</td></tr>
+            <tr><td>One valid account and one password</td><td>Data is consistent; compare the website’s environment and build with the diagnostic’s.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Don’t recreate the user or overwrite the password as a first step.</p>
+      </section>
+
+      <section class="chapter" id="troubleshooting" data-group="Operations" data-title="Troubleshooting">
+        <h2>Troubleshooting</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Symptom</th><th>Likely cause and fix</th></tr></thead>
+          <tbody>
+            <tr><td>“Checker offline” in the top bar</td><td>Dispatcher stopped or can’t reach the database or engine. Read the dispatcher log.</td></tr>
+            <tr><td>Checks stay waiting</td><td>Engine limit reached, user at their daily cap, engine down, or a “try later” hold (dispatcher log says <code>try later</code>).</td></tr>
+            <tr><td>Safe results at first, then a run of unknowns</td><td>Mail servers or the hosting provider started throttling. Admin → Platform’s <strong>Why results are unknown</strong> groups the last 7 days’ unknowns by cause and lists the domains most affected. Check a row’s raw data: <code>TCP connect timed out</code> on every MX host points to outgoing port 25 being throttled. The dispatcher’s <a href="#fair-queue">pacing and slow-down</a> handle this; use Recheck on the unknowns later.</td></tr>
+            <tr><td>Almost everything unknown</td><td>Port 25 blocked or IP blocklisted. Admin → Platform’s <strong>Sending setup</strong> card says which. See <a href="#accuracy">Accuracy and limits</a>.</td></tr>
+            <tr><td>Outlook, Yahoo or Gmail unknown</td><td>Reverse DNS missing or not matching <code>HELLO_NAME</code>, including IPv6.</td></tr>
+            <tr><td>Microsoft 365 business domains all unknown</td><td>Engine older than the accuracy update. Deploy it.</td></tr>
+            <tr><td>Outlook <code>4.5.3 … ATTR38</code></td><td>Handled by the Outlook consumer catch-all skip rule; the reply itself says nothing about the mailbox.</td></tr>
+            <tr><td>Safe, but real mail bounces</td><td>Acceptance at <code>RCPT TO</code> doesn’t guarantee delivery. Compare the bounce with the probe replies in the raw data.</td></tr>
+            <tr><td>Company domain: “Sender verify failed”</td><td><code>FROM_EMAIL</code> isn’t a real mailbox.</td></tr>
+            <tr><td>No sign-up emails</td><td>Wrong Gmail App Password or <code>SMTP_USER</code>; see the website log.</td></tr>
+            <tr><td>Google login skips the two-factor code</td><td>The website build is older than the Google two-factor fix in <code>src/lib/auth.ts</code>. Deploy it and restart the website.</td></tr>
+            <tr><td>“Invalid origin” at login</td><td><code>BETTER_AUTH_URL</code> doesn’t exactly match the browser address.</td></tr>
+            <tr><td>Rate-limit warning about a shared IP bucket</td><td>Apache isn’t passing the real client IP. Check the remoteip includes and Cloudflare settings.</td></tr>
+            <tr><td>A page shows only an error number (digest)</td><td>Find it in <code>pm2 logs verifier-web --err</code>. <code>errorMissingColumn</code> means the database is behind the code: stop the dispatcher, run <code>db:migrate</code>, restart the website.</td></tr>
+            <tr><td>Migration refuses to run</td><td>A dispatcher holds the database lock. Stop every dispatcher first.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <!-- ================= REFERENCE ================= -->
+      <div class="part-head"><span class="eyebrow">Reference</span></div>
+
+      <section class="chapter" id="api" data-group="Reference" data-title="API endpoints" style="border-top:0; margin-top:8px; padding-top:20px">
+        <h2>API endpoints</h2>
+        <h3>Website (login required)</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Endpoint</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>POST /api/verify</code></td><td>Queue one address ahead of lists; returns the job id</td></tr>
+            <tr><td><code>POST /api/jobs</code></td><td>Create a list job (name, columns, contacts, skip kinds)</td></tr>
+            <tr><td><code>GET /api/jobs</code></td><td>Your jobs</td></tr>
+            <tr><td><code>GET /api/jobs/:id</code></td><td>Job progress and counts</td></tr>
+            <tr><td><code>GET /api/jobs/:id/tasks</code></td><td>Rows, including only those changed since the last poll</td></tr>
+            <tr><td><code>GET /api/jobs/:id/export?filter=…</code></td><td>CSV: <code>usable</code>, <code>safe</code>, <code>invalid</code>, <code>unknown</code>, <code>all</code></td></tr>
+            <tr><td><code>POST /api/jobs/:id/pause</code>, <code>/resume</code></td><td>Pause or resume a list</td></tr>
+            <tr><td><code>POST /api/jobs/:id/stop</code></td><td>Stop a job permanently (<code>/cancel</code> is the same)</td></tr>
+            <tr><td><code>POST /api/jobs/:id/recheck</code></td><td>Queue a finished job’s unknown addresses again, or those with the results in <code>{"results": ["risky", "failed", …]}</code></td></tr>
+            <tr><td><code>POST /api/feedback</code></td><td>Report addresses that bounced or were delivered: <code>{"emails": […], "outcome": "bounced"}</code>, up to 5,000</td></tr>
+            <tr><td><code>GET /api/tasks/:id</code></td><td>One address’s full engine answer (shown when a row is expanded)</td></tr>
+            <tr><td><code>GET /api/usage</code></td><td>Today’s usage and cap, and whether the checker is online</td></tr>
+            <tr><td><code>POST /api/precheck</code></td><td>Which suspected-typo domains can’t receive email (up to 200), for the upload preview</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Engine (private, <code>x-reacher-secret</code> header)</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Endpoint</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET /health</code></td><td>Liveness; public on the loopback interface</td></tr>
+            <tr><td><code>POST /v1/check_email</code></td><td>Check one address; the dispatcher’s only verification call</td></tr>
+            <tr><td><code>GET /v1/usage</code></td><td>Throttle usage; also used to confirm the secret works</td></tr>
+            <tr><td><code>POST /v1/bulk</code> and <code>/v0/…</code></td><td>Reacher’s own bulk API and legacy endpoints; not used by this app</td></tr>
+          </tbody>
+        </table></div>
+        <p>A shortened <code>/v1/check_email</code> answer. Body sent: <code>{"to_email": "jane.doe@example.org"}</code></p>
+        <div class="codeblock"><pre><code>{
+  "input": "jane.doe@example.org",
+  "is_reachable": "invalid",
+  "misc":   { "is_disposable": false, "is_role_account": false },
+  "mx":     { "accepts_mail": true, "records": ["mx1.example.org."] },
+  "smtp":   { "can_connect_smtp": true, "is_deliverable": false,
+              "is_catch_all": false, "has_full_inbox": false, "is_disabled": false },
+  "debug":  { "smtp": { "probes": [ { "stage": "recipient", "mx_host": "mx1.example.org.",
+                                       "code": 550, "messages": ["5.1.1 No such user here"] } ] } }
+}</code></pre></div>
+      </section>
+
+      <section class="chapter" id="database" data-group="Reference" data-title="Database tables">
+        <h2>Database tables</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Table</th><th>Holds</th></tr></thead>
+          <tbody>
+            <tr><td><code>user</code>, <code>session</code>, <code>account</code>, <code>verification</code></td><td>Accounts and logins (Better Auth). <code>user.daily_cap</code>, <code>user.role</code>, <code>user.banned</code>, <code>user.two_factor_enabled</code>.</td></tr>
+            <tr><td><code>two_factor</code></td><td>Each user’s authenticator secret and backup codes (Better Auth two-factor plugin).</td></tr>
+            <tr><td><code>job</code></td><td>One row per single check or list: owner, name, extra columns, total, status (<code>queued</code> → <code>running</code> → <code>done</code>, or <code>cancelled</code>).</td></tr>
+            <tr><td><code>task</code></td><td>One row per address: email, other CSV columns, priority, status, verdict, full engine answer, attempts, <code>retry_at</code>.</td></tr>
+            <tr><td><code>daily_usage</code></td><td>Checks charged per user per day; caps, the top-bar counter and charts read it.</td></tr>
+            <tr><td><code>activity</code></td><td>Sign-ups, logins, jobs and admin actions (Admin → Activity log).</td></tr>
+            <tr><td><code>delivery_report</code></td><td>Bounce and delivery reports: one per user and address, with the result the address got, for measuring accuracy.</td></tr>
+            <tr><td><code>setting</code></td><td>The dispatcher heartbeat: last seen, pause state, engine health and self-check, wake address.</td></tr>
+            <tr><td><code>google_connection</code></td><td>Each user’s Google Sheets connection; the refresh token is encrypted with a key derived from <code>BETTER_AUTH_SECRET</code>.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section class="chapter" id="migrations" data-group="Reference" data-title="Migrations">
+        <h2>Migrations</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Migration</th><th>Adds</th></tr></thead>
+          <tbody>
+            <tr><td><code>0000_init</code></td><td>Accounts, jobs, tasks, activity</td></tr>
+            <tr><td><code>0001_settings</code></td><td>The <code>setting</code> table for the dispatcher heartbeat</td></tr>
+            <tr><td><code>0002_daily_usage</code></td><td>Per-user daily usage accounting</td></tr>
+            <tr><td><code>0003_backfill_daily_usage</code></td><td>Restores usage from task timestamps, in <code>APP_TIMEZONE</code></td></tr>
+            <tr><td><code>0004_pending_queue_index</code></td><td>Index for queued and running work per user</td></tr>
+            <tr><td><code>0005_super_admin_guard</code></td><td>Database protection for the last Super Admin</td></tr>
+            <tr><td><code>0006_task_retry_at</code></td><td><code>task.retry_at</code> for “try again later” holds</td></tr>
+            <tr><td><code>0007_bulk_controls</code></td><td>Pause and resume, task update times, Failed status</td></tr>
+            <tr><td><code>0008_google_sheets</code></td><td>Encrypted Google connections and sheet write-back state</td></tr>
+            <tr><td><code>0009_unknown_results_idx</code></td><td>Index for the admin page’s breakdown of unknown results</td></tr>
+            <tr><td><code>0010_delivery_reports</code></td><td>The <code>delivery_report</code> table for bounce reports</td></tr>
+            <tr><td><code>0011_job_notify</code></td><td>Optional email when a list finishes</td></tr>
+            <tr><td><code>0012_task_reuse</code></td><td>Reuse of recent results for the same address</td></tr>
+            <tr><td><code>0013_api_webhooks_public</code></td><td>API keys, webhooks and public check usage</td></tr>
+            <tr><td><code>0014_job_share</code></td><td>Share links for job results</td></tr>
+            <tr><td><code>0015_two_factor</code></td><td>The <code>two_factor</code> table and <code>user.two_factor_enabled</code></td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section class="chapter" id="security" data-group="Reference" data-title="Security and license">
+        <h2>Security and license</h2>
+        <ul class="list">
+          <li>Every data request checks the signed-in user; suspended users are refused. Admin pages and actions check the role on the server, inside the same transaction as the change.</li>
+          <li>The engine is never exposed to the internet. Only the dispatcher on the same server calls it.</li>
+          <li>The wake endpoint accepts only <code>DISPATCHER_TOKEN</code> and can only say “look for work”.</li>
+          <li>People with database-owner or server access can bypass application protections; keep that access separate from website Admins.</li>
+          <li><strong>License:</strong> the engine is AGPL. If other people use your service, you must publish the source of your engine version; a public repository covers this.</li>
+        </ul>
+        <h3>Further reading in the repositories</h3>
+        <ul class="list">
+          <li>App: <code>docs/deploy-apache-cloudflare.md</code> (Apache and Cloudflare runbook), <code>docs/deploy-vps.md</code> (fresh install), <code>docs/bulk-verification.md</code>, <code>docs/google-sheets.md</code>, <code>docs/super-admin.md</code>, <code>docs/google-sign-in.md</code>, <code>docs/troubleshoot-login.md</code></li>
+          <li>Engine: <code>docs/self-hosting/smtp-reply-codes-and-backup-mx.md</code>, <code>docs/self-hosting/smtp-probe-isolation.md</code></li>
+        </ul>
+        <a class="back-top" href="#top">Back to top</a>
+      </section>
+
+    </article>
+  </main>
+</div>
+
+<script>
+(function () {
+  var toc = document.getElementById('toc');
+  var sections = Array.prototype.slice.call(document.querySelectorAll('[data-title]'));
+  var groups = [];
+  var byGroup = {};
+  sections.forEach(function (el) {
+    var host = el.closest('[data-group]') || el;
+    var g = host.getAttribute('data-group') || el.getAttribute('data-group');
+    if (!byGroup[g]) { byGroup[g] = []; groups.push(g); }
+    byGroup[g].push(el);
+  });
+  var links = [];
+  groups.forEach(function (g) {
+    var wrap = document.createElement('div');
+    wrap.className = 'toc-group';
+    var label = document.createElement('div');
+    label.className = 'toc-group-label';
+    label.textContent = g;
+    var ul = document.createElement('ul');
+    byGroup[g].forEach(function (el) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      a.href = '#' + el.id;
+      a.textContent = el.getAttribute('data-title');
+      a.dataset.target = el.id;
+      a.dataset.text = (el.getAttribute('data-title') + ' ' + (el.textContent || '')).toLowerCase();
+      li.appendChild(a);
+      ul.appendChild(li);
+      links.push(a);
+    });
+    wrap.appendChild(label);
+    wrap.appendChild(ul);
+    toc.appendChild(wrap);
+  });
+
+  // Highlight the section being read.
+  var current = null;
+  function setActive(id) {
+    if (id === current) return;
+    current = id;
+    links.forEach(function (a) { a.classList.toggle('active', a.dataset.target === id); });
+  }
+  function onScroll() {
+    var y = window.scrollY + 110;
+    var id = sections[0].id;
+    for (var i = 0; i < sections.length; i++) {
+      var top = sections[i].getBoundingClientRect().top + window.scrollY;
+      if (top <= y) id = sections[i].id; else break;
+    }
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+      id = sections[sections.length - 1].id;
+    }
+    setActive(id);
+  }
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(function () { ticking = false; onScroll(); }); }
+  }, { passive: true });
+  onScroll();
+
+  // Filter topics by title and content.
+  var filter = document.getElementById('filter');
+  var noResults = document.getElementById('noResults');
+  filter.addEventListener('input', function () {
+    var q = filter.value.trim().toLowerCase();
+    var any = false;
+    toc.querySelectorAll('.toc-group').forEach(function (group) {
+      var shown = 0;
+      group.querySelectorAll('a').forEach(function (a) {
+        var hit = !q || a.dataset.text.indexOf(q) !== -1;
+        a.parentElement.hidden = !hit;
+        if (hit) shown++;
+      });
+      group.hidden = shown === 0;
+      if (shown) any = true;
+    });
+    noResults.hidden = any;
+  });
+
+  // Mobile drawer.
+  var btn = document.getElementById('menuBtn');
+  var scrim = null;
+  function closeNav() {
+    document.body.classList.remove('nav-open');
+    btn.setAttribute('aria-expanded', 'false');
+    if (scrim) { scrim.remove(); scrim = null; }
+  }
+  btn.addEventListener('click', function () {
+    if (document.body.classList.contains('nav-open')) { closeNav(); return; }
+    document.body.classList.add('nav-open');
+    btn.setAttribute('aria-expanded', 'true');
+    scrim = document.createElement('div');
+    scrim.className = 'scrim';
+    scrim.addEventListener('click', closeNav);
+    document.body.appendChild(scrim);
+  });
+  toc.addEventListener('click', function (e) { if (e.target.closest('a')) closeNav(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeNav(); });
+
+  // Copy buttons on command blocks.
+  document.querySelectorAll('.codeblock').forEach(function (block) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'copy';
+    b.textContent = 'Copy';
+    b.addEventListener('click', function () {
+      var text = block.querySelector('pre').innerText;
+      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1400); };
+      try {
+        navigator.clipboard.writeText(text).then(done, function () { selectText(block); });
+      } catch (err) { selectText(block); }
+    });
+    block.appendChild(b);
+  });
+  function selectText(block) {
+    var range = document.createRange();
+    range.selectNodeContents(block.querySelector('pre'));
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  // Deep links: honor a bare #section on load.
+  if (location.hash) {
+    var target = document.getElementById(location.hash.slice(1));
+    if (target) setTimeout(function () { target.scrollIntoView(); }, 0);
+  }
+})();
+</script>
+
+</body>
+</html>
